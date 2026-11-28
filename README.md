@@ -55,7 +55,7 @@ and inside every WSL distro.
 
 | Command | What it does |
 |---|---|
-| `skilltidy init` | Detect scan roots, write the config. `--force` to redo. |
+| `skilltidy init` | Detect scan roots, write the config. `--force` to redo, `--no-wsl` to skip WSL (or `SKILLTIDY_NO_WSL=1`). |
 | `skilltidy scan` | List skills ordered by how much attention they need. `--json`, `--limit n`, `--all` |
 | `skilltidy check` | CI gate. Exits 1 when the rules you name are violated. |
 | `skilltidy ui` | Local dashboard. `--port n`, `--no-open` |
@@ -232,6 +232,12 @@ Two adapters, chosen by path shape:
 Git is resolved by probing `where`/`which` output and keeping the first binary that
 actually prints a version: on some machines the bare name hits a shim that exits
 silently, which would quietly report zero drift everywhere.
+
+WSL is the one probe that is allowed to fail. If `wsl.exe` is missing, disabled, or
+blocked by policy, `init` still writes the host-side roots and prints
+`wsl: unavailable - <reason>`; an empty result never silently stands in for "we did
+not look". Pass `--no-wsl` (or `SKILLTIDY_NO_WSL=1`) when you would rather not spawn
+it at all.
 
 ## In CI
 

@@ -38,6 +38,7 @@ const HELP = `
     --fail-on a,b     check: stale,due,drift,dup,unreviewed  (default: stale)
     --days <n>        stale threshold override, in days
     --force           init: overwrite an existing config
+    --no-wsl          init: skip WSL detection (or set SKILLTIDY_NO_WSL=1)
     -h, --help        -v, --version
 
   examples

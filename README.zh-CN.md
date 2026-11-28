@@ -47,7 +47,7 @@ skilltidy ui
 
 | 命令 | 作用 |
 |---|---|
-| `skilltidy init` | 探测扫描位置并写配置。`--force` 重做。 |
+| `skilltidy init` | 探测扫描位置并写配置。`--force` 重做，`--no-wsl` 跳过 WSL（或设 `SKILLTIDY_NO_WSL=1`）。 |
 | `skilltidy scan` | 按需要关注的程度列出技能。`--json`、`--limit n`、`--all` |
 | `skilltidy check` | CI 门禁。命中你指定的规则时退出码 1。 |
 | `skilltidy ui` | 本地看板。`--port n`、`--no-open` |
@@ -182,6 +182,8 @@ macOS、Linux、Windows+WSL 的起手配置见 `examples/`。
 - **WSL 适配器**——用于 `\\wsl.localhost\...` 这类路径。在发行版*内部*用原生 `find` 遍历，因为在 9p UNC 挂载上递归遍历慢大约 90 倍（中等规模的仓库：89 秒 vs 1 秒）。脚本以 base64 传入：`wsl.exe` 会篡改转发的命令行里的 `$变量` 和单引号。
 
 git 的定位方式是探测 `where`/`which` 的输出，取第一个真的能打印版本的二进制：有些机器上裸名字会命中一个静默退出的 shim，那会让所有 drift 悄悄变成 0。
+
+WSL 是唯一允许失败的探测。如果 `wsl.exe` 不存在、被禁用或被策略拦截，`init` 照样写入主机侧的扫描位置，并打印一行 `wsl: unavailable - <原因>`——「搜过但没结果」和「根本没搜」永远不会长得一样。如果你干脆不想唤醒它，加 `--no-wsl`（或设 `SKILLTIDY_NO_WSL=1`）。
 
 ## 用在 CI 里
 
