@@ -22,6 +22,7 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=lib/**/*.js --test-coverage-lines=41 --test-coverage-functions=38 --test-coverage-branches=82",
     "start": "node bin/skilltidy.js ui",
     "scan": "node bin/skilltidy.js scan",
     "check": "node bin/skilltidy.js check"

@@ -30,6 +30,33 @@ jobs:
       - name: cli is executable
         run: node bin/skilltidy.js --version
 
+  # A feature that ships without tests is the one failure the matrix above cannot
+  # see: `npm test` passes just as happily when nothing covers the new code. So
+  # the rule is a floor on coverage rather than a count of tests.
+  #
+  # The numbers are a floor to raise, never a target to rest on. They sit just
+  # under the reading of the day, which makes them a ratchet: any module that
+  # arrives without tests drags the average down far enough to fail here (a
+  # ~200-line untested file costs about 1.5 points on a 2.4k-line lib).
+  #
+  # test/modules.test.js requires every module on purpose. Node's coverage report
+  # only lists files a test has already loaded, so without that test a brand new
+  # module would be invisible to the very report meant to judge it - the gate
+  # would silently get easier the moment someone skipped the tests.
+  #
+  # ui/app.js is not in the include list yet: it is a browser script with no DOM
+  # here, and pretending a number for it would be worse than saying so.
+  coverage:
+    name: coverage floor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22' # --test-coverage-* thresholds need >= 22.8
+      - name: coverage must not go down
+        run: npm run test:coverage
+
   # End-to-end: pretend to be a new user on a clean machine, then make sure
   # init -> scan -> check actually works and the JSON stays machine-readable.
   smoke:
