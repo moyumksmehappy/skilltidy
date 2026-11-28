@@ -3,6 +3,11 @@
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
+/** Sorting lives in sort.js so it can be unit-tested without a browser. */
+const Sort = window.SkillTidySort;
+const SORTS = Sort.SORTS;
+const sortFn = Sort.sortFn;
+
 const VIEWS = [
   { id: 'decisions', label: '待决策', fn: (s) => !!s.decision },
   { id: 'attention', label: '待处理', fn: (s) => !!s.decision || s.flags.dueReview },
@@ -37,6 +42,9 @@ const state = {
   project: null,
   tag: null,
   sort: 'attention',
+  // null = use the sort's own default direction. Clicking the same header again
+  // flips it, so this only ever holds an explicit 'asc' / 'desc'.
+  dir: null,
   current: null,
   editing: false,
   files: [],
@@ -48,7 +56,7 @@ const state = {
 
 const OS_LABEL = { wsl: 'WSL', windows: 'WIN', macos: 'MAC', linux: 'LNX' };
 const osLabel = (os) => OS_LABEL[os] || String(os || '?').toUpperCase().slice(0, 4);
-const projLabel = (s) => (s.scope === 'global' ? '全局' : s.project);
+const projLabel = Sort.projLabel;
 const projName = (p) => (p === 'global' ? '全局' : p);
 
 const DECISION_LABEL = { drift: '项目已领先', dup: '重复副本' };
@@ -69,6 +77,7 @@ function syncUrl() {
   if (state.view !== 'decisions') p.set('view', state.view);
   if (state.q) p.set('q', state.q);
   if (state.sort !== 'attention') p.set('sort', state.sort);
+  if (state.dir) p.set('dir', state.dir);
   if (state.project) p.set('project', state.project);
   if (state.device) p.set('device', state.device);
   if (state.tag) p.set('tag', state.tag);
@@ -87,6 +96,8 @@ function readUrl() {
     state.sort = sort;
     $('#sort').value = sort;
   }
+  const dir = p.get('dir');
+  if (dir === 'asc' || dir === 'desc') state.dir = dir;
   state.project = p.get('project') || null;
   state.device = p.get('device') || null;
   state.tag = p.get('tag') || null;
@@ -207,6 +218,30 @@ async function scan() {
   }
 }
 
+/* ---------------- sort ---------------- */
+
+/** Paint the arrow and aria-sort so the current ordering is visible, not guessed. */
+function syncSortHeaders() {
+  const dir = Sort.dirOf(state.sort, state.dir);
+  for (const th of document.querySelectorAll('th.sortable')) {
+    const on = th.dataset.sort === state.sort;
+    th.classList.toggle('sorted', on);
+    th.setAttribute('aria-sort', on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    const arrow = th.querySelector('.arrow');
+    if (arrow) arrow.textContent = on ? (dir === 'asc' ? '↑' : '↓') : '';
+  }
+}
+
+function applySort(key) {
+  if (!SORTS[key]) return;
+  const next = Sort.nextSort({ sort: state.sort, dir: state.dir }, key);
+  state.sort = next.sort;
+  state.dir = next.dir;
+  const sel = $('#sort');
+  if (sel.querySelector('option[value="' + key + '"]')) sel.value = key;
+  render();
+}
+
 /* ---------------- render ---------------- */
 
 function filterSkills() {
@@ -224,22 +259,7 @@ function filterSkills() {
       (s.name + ' ' + s.description + ' ' + s.project + ' ' + (s.meta.tags || []).join(' ') + ' ' + s.rel)
         .toLowerCase().includes(q));
   }
-  const score = (s) => (s.flags.drift ? 100 : 0)
-    + (s.flags.dup ? 80 : 0)
-    + (s.flags.dueReview ? 40 : 0)
-    + (s.flags.stale ? 20 : 0)
-    + (s.flags.neverReviewed ? 10 : 0)
-    + (s.flags.aging ? 4 : 0);
-  const sorts = {
-    attention: (a, b) => score(b) - score(a) || b.ageDays - a.ageDays,
-    review: (a, b) => (a.meta.reviewedAt ? new Date(a.meta.reviewedAt).getTime() : -1)
-      - (b.meta.reviewedAt ? new Date(b.meta.reviewedAt).getTime() : -1),
-    mtime: (a, b) => b.mtime - a.mtime,
-    name: (a, b) => a.name.localeCompare(b.name, 'zh'),
-    project: (a, b) => (a.project + a.name).localeCompare(b.project + b.name, 'zh'),
-    age: (a, b) => b.ageDays - a.ageDays
-  };
-  list.sort(sorts[state.sort] || sorts.attention);
+  list.sort(sortFn(state.sort, state.dir));
   return list;
 }
 
@@ -475,6 +495,7 @@ function render() {
     }
   }
 
+  syncSortHeaders();
   syncUrl();
 }
 
@@ -611,7 +632,14 @@ async function patchMeta(patch) {
 
 function bind() {
   $('#q').oninput = (e) => { state.q = e.target.value.trim(); render(); };
-  $('#sort').onchange = (e) => { state.sort = e.target.value; render(); };
+  // The dropdown picks a key; the headers pick a key *and* a direction.
+  $('#sort').onchange = (e) => { state.sort = e.target.value; state.dir = null; render(); };
+  document.querySelectorAll('th.sortable').forEach((th) => {
+    th.onclick = () => applySort(th.dataset.sort);
+    th.onkeydown = (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); applySort(th.dataset.sort); }
+    };
+  });
   $('#btnScan').onclick = scan;
   $('#devClear').onclick = () => { state.device = null; render(); };
   $('#tagClear').onclick = () => { state.tag = null; render(); };

@@ -79,6 +79,7 @@
           <option value="review">按上次确认</option>
           <option value="mtime">按更新时间</option>
           <option value="name">按名称</option>
+          <option value="location">按位置</option>
           <option value="project">按项目</option>
           <option value="age">按龄期</option>
         </select>
@@ -89,11 +90,11 @@
         <thead>
           <tr>
             <th class="c-dot"></th>
-            <th class="c-name">技能</th>
-            <th class="c-loc">位置</th>
-            <th class="c-confirm">上次确认</th>
-            <th class="c-time">更新</th>
-            <th class="c-badge">标记</th>
+            <th class="c-name sortable" data-sort="name" tabindex="0" title="点击排序：技能名称" aria-sort="none">技能<span class="arrow"></span></th>
+            <th class="c-loc sortable" data-sort="location" tabindex="0" title="点击排序：位置（设备 · 项目）" aria-sort="none">位置<span class="arrow"></span></th>
+            <th class="c-confirm sortable" data-sort="review" tabindex="0" title="点击排序：上次确认" aria-sort="none">上次确认<span class="arrow"></span></th>
+            <th class="c-time sortable" data-sort="mtime" tabindex="0" title="点击排序：更新时间" aria-sort="none">更新<span class="arrow"></span></th>
+            <th class="c-badge sortable" data-sort="attention" tabindex="0" title="点击排序：需要决策的程度" aria-sort="none">标记<span class="arrow"></span></th>
             <th class="c-star"></th>
           </tr>
         </thead>
@@ -182,6 +183,7 @@
   </div>
 </div>
 
+<script src="/static/sort.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
