@@ -549,6 +549,7 @@ npx skilltidy check --fail-on drift --drift-commits 25
 | **编辑是纯 textarea** | 没有diff、没有语法高亮、没有保存前校验 frontmatter | — |
 | **Markdown 不渲染图片** | `![](...)` 会当普通文本 | 渲染器只处理文本类语法 |
 | **没有 i18n 切换** | 看板硬编码中文，CLI 硬编码英文 | 有意为之（避免控制台乱码），但不可切换 |
+| **不校验 Agent Skills 规范** | `name` 是否与目录同名、是否 1–64 字符、`description` 是否超长，都不检查 | 规范原文与速记见 `docs/spec/agent-skills/`，可加进 `check` |
 
 ### 发布 / 仓库层面
 
