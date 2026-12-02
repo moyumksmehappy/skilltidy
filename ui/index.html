@@ -13,10 +13,12 @@
     <span class="brand-name">SkillTidy</span>
     <span class="brand-sub">技能看板</span>
   </div>
+  <button class="btn ghost nav-toggle" id="btnNav" title="打开视图与筛选">☰ 导航</button>
   <div class="search-wrap">
     <input id="q" type="search" placeholder="搜索名称、描述、项目、标签…  按 / 聚焦" autocomplete="off">
   </div>
   <div class="top-actions">
+    <button class="btn all-btn" id="btnAll" title="查看全部技能（含已停用）">全部 <b id="btnAllCount">–</b></button>
     <label class="switch" title="每 5 分钟自动重新扫描">
       <input type="checkbox" id="autoRefresh">
       <span>自动刷新</span>
@@ -26,8 +28,9 @@
   </div>
 </header>
 
+<div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
 <div class="layout">
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <section class="side-block">
       <div class="stat-grid">
         <div class="stat" title="扫描到的全部技能，不含已归档">
@@ -48,6 +51,11 @@
     <section class="side-block">
       <h3>视图</h3>
       <ul class="nav" id="nav"></ul>
+    </section>
+
+    <section class="side-block">
+      <h3>来源 <span class="hint" id="originClear" hidden>清除</span></h3>
+      <ul class="nav small" id="originList"></ul>
     </section>
 
     <section class="side-block">
@@ -73,6 +81,7 @@
   <main class="main">
     <div class="list-head">
       <div class="list-title"><b id="viewTitle">全部技能</b> <span id="viewCount"></span></div>
+      <div class="recent-hint" id="recentHint" hidden></div>
       <div class="list-tools">
         <select id="sort">
           <option value="attention">按需决策</option>
@@ -151,6 +160,14 @@
 
     <div class="tab-panel" id="tab-notes" hidden>
       <label class="field">
+        <span>来源（手动判定会覆盖自动识别）</span>
+        <select id="dOrigin">
+          <option value="">自动判定</option>
+          <option value="mine">我的（含公司仓库）</option>
+          <option value="upstream">上游 / 开源</option>
+        </select>
+      </label>
+      <label class="field">
         <span>标签（逗号分隔）</span>
         <input id="dTags" placeholder="后端, 已上线">
       </label>
@@ -159,7 +176,7 @@
         <span>备注 / 下次要改什么</span>
         <textarea id="dNote" rows="5" placeholder="例：等 k8s 权限模型定了再补一段"></textarea>
       </label>
-      <button class="btn primary sm" id="dSaveMeta">保存标签与备注</button>
+      <button class="btn primary sm" id="dSaveMeta">保存标签、备注与来源</button>
     </div>
   </div>
 </aside>
@@ -169,9 +186,14 @@
     <h2>扫描设置</h2>
     <p class="modal-desc">勾选要扫描的位置。跨设备时把整个 skilltidy 目录放进同步盘或 git，笔记与标签会跟着走。</p>
     <div id="rootsList" class="roots"></div>
+    <div class="root-add">
+      <input id="newRootPath" placeholder="粘贴要扫描的文件夹，如 D:\code 或 \\wsl.localhost\Ubuntu\home\you\proj">
+      <button class="btn sm" id="btnAddRoot">添加</button>
+    </div>
     <div class="modal-row">
       <label>沉睡阈值（天）<input type="number" id="staleDays" min="7" max="730"></label>
       <label>复查周期（天）<input type="number" id="reviewDays" min="7" max="365"></label>
+      <label>最近改动（天）<input type="number" id="recentDays" min="1" max="90"></label>
     </div>
     <div class="modal-actions">
       <button class="btn" id="btnExport">导出笔记</button>

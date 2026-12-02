@@ -32,6 +32,9 @@ const HELP = `
 
   options
     --port <n>        ui port (default 7788)
+    --host <addr>     ui bind address (default 127.0.0.1, 0.0.0.0 for LAN)
+    --token           ui: require an access code (implied by a non-local host)
+    --reset-token     ui: generate a new access code
     --no-open         do not launch a browser
     --json            machine readable output
     --limit <n>       scan: rows to print (default 25)

@@ -10,15 +10,19 @@ const sortFn = Sort.sortFn;
 
 const VIEWS = [
   { id: 'decisions', label: '待决策', fn: (s) => !!s.decision },
+  // What you wrote or edited this week. It is not a decision - nothing proves
+  // it wrong - but without its own view a brand-new skill sinks to the bottom
+  // of a 200-row list and looks like it was never scanned.
+  { id: 'recent', label: '刚改过', fn: (s) => s.flags.recent },
   { id: 'attention', label: '待处理', fn: (s) => !!s.decision || s.flags.dueReview },
-  { id: 'all', label: '全部技能', fn: () => true },
+  { id: 'all', label: '全部技能', fn: () => true, includeOff: true },
   { id: 'confirmed', label: '待确认', fn: (s) => s.flags.neverReviewed },
   { id: 'due', label: '该复查了', fn: (s) => s.flags.dueReview },
   { id: 'drift', label: '项目已领先', fn: (s) => s.flags.drift },
   { id: 'dup', label: '重复副本', fn: (s) => s.flags.dup },
   { id: 'stale', label: '很久没动', fn: (s) => s.flags.stale },
   { id: 'starred', label: '收藏', fn: (s) => s.meta.star },
-  { id: 'vendor', label: '第三方 / 引用库', fn: (s) => s.kind === 'vendor' },
+  { id: 'vendor', label: '上游 / 开源', fn: (s) => s.origin === 'upstream' },
   { id: 'disabled', label: '已停用', fn: (s) => s.flags.disabled, off: true },
   { id: 'archived', label: '已归档', fn: (s) => s.meta.archived, archived: true }
 ];
@@ -31,6 +35,9 @@ const VIEWS = [
 function inView(s, v) {
   if (v.archived) return s.meta.archived;
   if (v.off) return !s.meta.archived && s.flags.disabled;
+  // "全部技能" really means all of them, including the ones you switched off:
+  // it is the escape hatch when you cannot find something in any other view.
+  if (v.includeOff) return !s.meta.archived;
   return !s.meta.archived && !s.flags.disabled && v.fn(s);
 }
 
@@ -41,6 +48,7 @@ const state = {
   device: null,
   project: null,
   tag: null,
+  origin: null,
   sort: 'attention',
   // null = use the sort's own default direction. Clicking the same header again
   // flips it, so this only ever holds an explicit 'asc' / 'desc'.
@@ -49,6 +57,7 @@ const state = {
   editing: false,
   files: [],
   fileSel: 'SKILL.md',
+  editRoots: [],
   showArchived: false
 };
 
@@ -60,6 +69,31 @@ const projLabel = Sort.projLabel;
 const projName = (p) => (p === 'global' ? '全局' : p);
 
 const DECISION_LABEL = { drift: '项目已领先', dup: '重复副本' };
+
+/** Short, human-readable provenance. The raw evidence stays in the tooltip. */
+function originBrief(s) {
+  if (s.originManual) return '手动标记';
+  switch (s.originKind) {
+    case 'bundled': return '工具自带';
+    case 'oss': return s.originWhy && s.originWhy.indexOf('git:') === 0 ? '上游仓库' : '第三方目录';
+    case 'self': return '你的仓库';
+    case 'team': return '公司仓库';
+    case 'local-git': return '本地 git';
+    case 'local': return '本地目录';
+    default: return '';
+  }
+}
+
+function originDetail(s) {
+  if (s.originManual) return '你手动标记为「' + (s.origin === 'upstream' ? '上游' : '我的') + '」';
+  const why = s.originWhy || '';
+  if (why.indexOf('git:') === 0) return 'git remote: ' + why.slice(4);
+  if (why === 'path:.system') return '位于工具自带目录 .system';
+  if (why === 'path:vendor') return '路径命中第三方 / 插件目录';
+  if (why === 'git:no-remote') return '本地 git 仓库，没有 remote';
+  if (why === 'no-git') return '不在 git 仓库里，按本地技能处理';
+  return why;
+}
 
 function relTime(ms) {
   if (!ms) return '—';
@@ -81,6 +115,7 @@ function syncUrl() {
   if (state.project) p.set('project', state.project);
   if (state.device) p.set('device', state.device);
   if (state.tag) p.set('tag', state.tag);
+  if (state.origin) p.set('origin', state.origin);
   const qs = p.toString();
   history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
 }
@@ -101,9 +136,29 @@ function readUrl() {
   state.project = p.get('project') || null;
   state.device = p.get('device') || null;
   state.tag = p.get('tag') || null;
+  const origin = p.get('origin');
+  state.origin = origin === 'mine' || origin === 'upstream' ? origin : null;
 }
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Search is global, so touching any facet means "I am done searching". */
+function clearSearch() {
+  if (!state.q) return;
+  state.q = '';
+  const box = $('#q');
+  if (box) box.value = '';
+}
+
+/** Off-canvas navigation, so a narrow window still keeps every view reachable. */
+function toggleNav(open) {
+  const sb = $('#sidebar');
+  const bd = $('#sidebarBackdrop');
+  if (!sb || !bd) return;
+  const want = typeof open === 'boolean' ? open : !sb.classList.contains('open');
+  sb.classList.toggle('open', want);
+  bd.hidden = !want;
 }
 
 /* ---------------- markdown ---------------- */
@@ -246,14 +301,23 @@ function applySort(key) {
 
 function filterSkills() {
   const v = VIEWS.find((x) => x.id === state.view) || VIEWS[0];
-  let list = state.data.skills.filter((s) => inView(s, v));
-  if (state.device) list = list.filter((s) => s.device === state.device);
-  if (state.project) list = list.filter((s) => s.project === state.project);
-  if (state.tag) {
-    const t = state.tag.toLowerCase();
-    list = list.filter((s) => (s.meta.tags || []).some((x) => x.toLowerCase() === t));
+  // A search is a "where is this thing" question, not a filter on the current
+  // slice. Searching inside "decisions" made a brand-new skill (status: new)
+  // unfindable, which reads as "it was never scanned". So while a query is
+  // active, every skill is searched and the other facets are ignored; clearing
+  // the query restores whatever view and filters you had.
+  const searching = !!state.q;
+  let list = state.data.skills.filter((s) => (searching ? true : inView(s, v)));
+  if (!searching) {
+    if (state.device) list = list.filter((s) => s.device === state.device);
+    if (state.project) list = list.filter((s) => s.project === state.project);
+    if (state.origin) list = list.filter((s) => s.origin === state.origin);
+    if (state.tag) {
+      const t = state.tag.toLowerCase();
+      list = list.filter((s) => (s.meta.tags || []).some((x) => x.toLowerCase() === t));
+    }
   }
-  if (state.q) {
+  if (searching) {
     const q = state.q.toLowerCase();
     list = list.filter((s) =>
       (s.name + ' ' + s.description + ' ' + s.project + ' ' + (s.meta.tags || []).join(' ') + ' ' + s.rel)
@@ -285,6 +349,29 @@ function render() {
   $('#statReviewed').textContent = reviewed;
   $('#statReviewedCell').title = `账本覆盖 ${pct}%（${reviewed}/${active.length}）`;
 
+  // The top-bar shortcut mirrors the "全部技能" view so it is reachable even
+  // when the sidebar is off-canvas.
+  const allCount = state.data.skills.filter((s) => !s.meta.archived).length;
+  $('#btnAllCount').textContent = allCount;
+  $('#btnAll').classList.toggle('on', state.view === 'all' && !state.q);
+
+  // A quiet line above the table: "you changed 3 skills today". Without it the
+  // default view (decisions only) makes fresh work look missing.
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const changedToday = active.filter((s) => s.mtime >= todayStart.getTime()).length;
+  const hint = $('#recentHint');
+  if (changedToday && state.view !== 'recent') {
+    hint.hidden = false;
+    hint.innerHTML = '';
+    hint.appendChild(el('span', null, `今天改过 ${changedToday} 个`));
+    const b = el('button', 'link-btn', '查看');
+    b.onclick = () => { state.view = 'recent'; state.sort = 'mtime'; render(); };
+    hint.appendChild(b);
+  } else {
+    hint.hidden = true;
+  }
+
   // nav
   const nav = $('#nav');
   nav.innerHTML = '';
@@ -296,9 +383,40 @@ function render() {
     if (state.view === v.id) li.classList.add('active');
     li.appendChild(el('span', null, v.label));
     li.appendChild(el('span', 'cnt', n));
-    li.onclick = () => { state.view = v.id; state.project = null; render(); };
+    li.onclick = () => {
+      clearSearch();
+      state.view = v.id;
+      state.project = null;
+      // "Just changed" is a time question, so sort it by time. Any other view
+      // keeps whatever sort you picked.
+      if (v.id === 'recent') state.sort = 'mtime';
+      render();
+    };
     nav.appendChild(li);
   }
+
+  // provenance - the first question about a skill you do not recognise
+  const originList = $('#originList');
+  originList.innerHTML = '';
+  const originPool = all.filter((s) => !s.meta.archived && !s.flags.disabled);
+  const liAllOrigin = el('li');
+  if (!state.origin) liAllOrigin.classList.add('active');
+  liAllOrigin.appendChild(el('span', null, '全部来源'));
+  liAllOrigin.onclick = () => { clearSearch(); state.origin = null; render(); };
+  originList.appendChild(liAllOrigin);
+  for (const o of [{ id: 'mine', label: '我的' }, { id: 'upstream', label: '上游 / 开源' }]) {
+    const li = el('li');
+    if (state.origin === o.id) li.classList.add('active');
+    li.appendChild(el('span', null, o.label));
+    li.appendChild(el('span', 'cnt', originPool.filter((s) => s.origin === o.id).length));
+    li.onclick = () => {
+      clearSearch();
+      state.origin = state.origin === o.id ? null : o.id;
+      render();
+    };
+    originList.appendChild(li);
+  }
+  $('#originClear').hidden = !state.origin;
 
   // devices
   const devList = $('#devList');
@@ -308,14 +426,14 @@ function render() {
   const liAllDev = el('li');
   if (!state.device) liAllDev.classList.add('active');
   liAllDev.appendChild(el('span', null, '全部位置'));
-  liAllDev.onclick = () => { state.device = null; render(); };
+  liAllDev.onclick = () => { clearSearch(); state.device = null; render(); };
   devList.appendChild(liAllDev);
   Object.entries(devs).sort((a, b) => b[1] - a[1]).forEach(([d, n]) => {
     const li = el('li');
     if (state.device === d) li.classList.add('active');
     li.appendChild(el('span', null, d || '未知'));
     li.appendChild(el('span', 'cnt', n));
-    li.onclick = () => { state.device = state.device === d ? null : d; render(); };
+    li.onclick = () => { clearSearch(); state.device = state.device === d ? null : d; render(); };
     devList.appendChild(li);
   });
 
@@ -327,7 +445,7 @@ function render() {
   const pli = el('li');
   if (!state.project) pli.classList.add('active');
   pli.appendChild(el('span', null, '全部项目'));
-  pli.onclick = () => { state.project = null; render(); };
+  pli.onclick = () => { clearSearch(); state.project = null; render(); };
   projList.appendChild(pli);
   Object.entries(projs).sort((a, b) => b[1] - a[1]).slice(0, 40).forEach(([p, n]) => {
     const li = el('li');
@@ -335,7 +453,7 @@ function render() {
     li.appendChild(el('span', null, projName(p)));
     li.appendChild(el('span', 'cnt', n));
     li.title = p;
-    li.onclick = () => { state.project = state.project === p ? null : p; render(); };
+    li.onclick = () => { clearSearch(); state.project = state.project === p ? null : p; render(); };
     projList.appendChild(li);
   });
 
@@ -346,7 +464,7 @@ function render() {
   const liAllTag = el('li');
   if (!state.tag) liAllTag.classList.add('active');
   liAllTag.appendChild(el('span', null, '全部标签'));
-  liAllTag.onclick = () => { state.tag = null; render(); };
+  liAllTag.onclick = () => { clearSearch(); state.tag = null; render(); };
   tagList.appendChild(liAllTag);
   if (!tags.length) {
     const li = el('li');
@@ -361,7 +479,7 @@ function render() {
     li.appendChild(el('span', null, tag));
     li.appendChild(el('span', 'cnt', n));
     li.title = n + ' 个技能打了这个标签';
-    li.onclick = () => { state.tag = on ? null : tag; render(); };
+    li.onclick = () => { clearSearch(); state.tag = on ? null : tag; render(); };
     tagList.appendChild(li);
   }
   $('#tagClear').hidden = !state.tag;
@@ -373,10 +491,13 @@ function render() {
     : '尚未扫描';
 
   // rows
+  $('#sort').value = state.sort;
   const list = filterSkills();
   const v = VIEWS.find((x) => x.id === state.view) || VIEWS[1];
-  $('#viewTitle').textContent = v.label;
-  $('#viewCount').textContent = list.length + ' 个';
+  $('#viewTitle').textContent = state.q ? '搜索结果' : v.label;
+  $('#viewCount').textContent = state.q
+    ? `${list.length} 个 · 全部技能`
+    : (v.includeOff ? `${list.length} 个 · 含已停用` : list.length + ' 个');
   const tbody = $('#rows');
   tbody.innerHTML = '';
   const frag = document.createDocumentFragment();
@@ -392,7 +513,8 @@ function render() {
     const tdName = el('td', 'c-name');
     const nm = el('div', 'skill-name', s.name);
     if (s.flags.disabled) nm.appendChild(el('span', 'chip off', '已停用'));
-    if (s.kind === 'vendor') nm.appendChild(el('span', 'chip vendor', '第三方'));
+    if (s.meta.archived) nm.appendChild(el('span', 'chip', '已归档'));
+    if (s.origin === 'upstream') nm.appendChild(el('span', 'chip vendor', '上游'));
     tdName.appendChild(nm);
     tdName.appendChild(el('div', 'skill-desc', s.description || '（无描述）'));
     tr.appendChild(tdName);
@@ -468,7 +590,7 @@ function render() {
       empty.appendChild(b);
     } else if (state.q) {
       empty.appendChild(el('h3', null, '没有匹配「' + state.q + '」的技能'));
-      empty.appendChild(el('p', null, '搜索会同时匹配名称、描述、项目、标签和路径。'));
+      empty.appendChild(el('p', null, '搜索范围是全部技能（含已停用、已归档），匹配名称、描述、项目、标签和路径。'));
       const b = el('button', 'btn sm', '清除搜索');
       b.onclick = () => { state.q = ''; $('#q').value = ''; render(); };
       empty.appendChild(b);
@@ -483,6 +605,12 @@ function render() {
       empty.appendChild(el('p', null, '当前限定在' + [state.device, projName(state.project)].filter(Boolean).join(' · ')));
       const b = el('button', 'btn sm', '清除筛选');
       b.onclick = () => { state.project = null; state.device = null; render(); };
+      empty.appendChild(b);
+    } else if (state.view === 'recent') {
+      empty.appendChild(el('h3', null, '最近没有技能被改动'));
+      empty.appendChild(el('p', null, `过去 ${state.data.settings.recentDays} 天内没有 SKILL.md 被修改。这个窗口可以在设置里调整。`));
+      const b = el('button', 'btn sm', '看全部技能');
+      b.onclick = () => { state.view = 'all'; render(); };
       empty.appendChild(b);
     } else {
       empty.appendChild(el('h3', null, '这个视图下暂时没有技能'));
@@ -533,6 +661,10 @@ function renderDrawerMeta(s) {
   box.appendChild(el('span', 'chip', s.device || '未知设备'));
   box.appendChild(el('span', 'chip', s.scope === 'global' ? '全局技能' : '项目技能'));
   box.appendChild(el('span', 'chip', projLabel(s)));
+  const oc = el('span', 'chip' + (s.origin === 'upstream' ? ' vendor' : ''),
+    (s.origin === 'upstream' ? '上游' : '我的') + (originBrief(s) ? ' · ' + originBrief(s) : ''));
+  oc.title = originDetail(s) + (s.originConfidence === 'low' ? '\n依据不足，可在「笔记」里改判' : '');
+  box.appendChild(oc);
   box.appendChild(el('span', 'chip', '更新于 ' + relTime(s.mtime)));
   box.appendChild(el('span', 'chip', '上次确认 ' + (s.meta.reviewedAt ? relTime(new Date(s.meta.reviewedAt).getTime()) : '从没')));
   if (s.flags.disabled) box.appendChild(el('span', 'chip off', '已停用 · agent 不会加载'));
@@ -554,6 +686,7 @@ function renderDrawerMeta(s) {
 }
 
 function renderMetaFields(s) {
+  $('#dOrigin').value = s.meta.origin || '';
   $('#dTags').value = (s.meta.mineTags || []).join(', ');
   $('#dNote').value = s.meta.note || '';
   renderTagSuggest(s.meta.mineTags || []);
@@ -641,10 +774,27 @@ function bind() {
     };
   });
   $('#btnScan').onclick = scan;
-  $('#devClear').onclick = () => { state.device = null; render(); };
-  $('#tagClear').onclick = () => { state.tag = null; render(); };
+  $('#btnAll').onclick = () => {
+    clearSearch();
+    state.view = 'all';
+    state.sort = 'attention';
+    state.project = null;
+    state.device = null;
+    state.tag = null;
+    render();
+  };
+  $('#devClear').onclick = () => { clearSearch(); state.device = null; render(); };
+  $('#tagClear').onclick = () => { clearSearch(); state.tag = null; render(); };
+  $('#originClear').onclick = () => { clearSearch(); state.origin = null; render(); };
   $('#backdrop').onclick = closeDrawer;
   $('#dClose').onclick = closeDrawer;
+  $('#btnNav').onclick = () => toggleNav();
+  $('#sidebarBackdrop').onclick = () => toggleNav(false);
+  // Picking a view / device / tag / project closes the off-canvas panel, the
+  // same way a native drawer behaves.
+  $('#sidebar').addEventListener('click', (e) => {
+    if (e.target.closest('li') && window.matchMedia('(max-width:1180px)').matches) toggleNav(false);
+  });
 
   document.querySelectorAll('.tab').forEach((t) => t.onclick = () => switchTab(t.dataset.tab));
 
@@ -737,9 +887,9 @@ function bind() {
   };
   $('#dSaveMeta').onclick = async () => {
     const tags = $('#dTags').value.split(/[,，]/).map((t) => t.trim()).filter(Boolean);
-    await patchMeta({ tags, note: $('#dNote').value });
+    await patchMeta({ tags, note: $('#dNote').value, origin: $('#dOrigin').value || null });
     $('#dSaveMeta').textContent = '已保存 ✓';
-    setTimeout(() => { $('#dSaveMeta').textContent = '保存标签与备注'; }, 1400);
+    setTimeout(() => { $('#dSaveMeta').textContent = '保存标签、备注与来源'; }, 1400);
   };
 
   // settings
@@ -747,17 +897,39 @@ function bind() {
   $('#btnCloseSettings').onclick = () => { $('#settingsModal').hidden = true; };
   $('#settingsModal').onclick = (e) => { if (e.target.id === 'settingsModal') $('#settingsModal').hidden = true; };
   $('#btnSaveSettings').onclick = async () => {
-    const roots = [...document.querySelectorAll('#rootsList .root-item')].map((r) => {
-      const orig = state.data.roots.find((x) => x.id === r.dataset.id);
-      return { ...orig, enabled: r.querySelector('input').checked };
-    });
-    await api('/api/roots', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roots, settings: { staleDays: $('#staleDays').value, reviewDays: $('#reviewDays').value } })
-    });
-    $('#settingsModal').hidden = true;
-    await scan();
+    const roots = state.editRoots.map((r) => ({ ...r, enabled: r.enabled !== false }));
+    if (!roots.some((r) => r.enabled !== false)) {
+      alert('至少要保留一个启用的扫描位置。');
+      return;
+    }
+    const btn = $('#btnSaveSettings');
+    btn.disabled = true;
+    btn.textContent = '保存并扫描…';
+    try {
+      await api('/api/roots', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roots,
+          settings: {
+            staleDays: $('#staleDays').value,
+            reviewDays: $('#reviewDays').value,
+            recentDays: $('#recentDays').value
+          }
+        })
+      });
+      $('#settingsModal').hidden = true;
+      await scan();
+    } catch (e) {
+      alert('保存失败：' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '保存';
+    }
   };
+  $('#btnAddRoot').onclick = addRootFromInput;
+  $('#newRootPath').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addRootFromInput(); }
+  });
   $('#btnExport').onclick = () => { window.open('/api/export', '_blank'); };
   $('#btnImport').onclick = () => $('#fileImport').click();
   $('#fileImport').onchange = async (e) => {
@@ -780,6 +952,8 @@ function bind() {
     if (e.key === 'Escape') {
       if (!$('#settingsModal').hidden) $('#settingsModal').hidden = true;
       else if (!$('#drawer').hidden) closeDrawer();
+      else if ($('#sidebar').classList.contains('open')) toggleNav(false);
+      else if (state.q) { clearSearch(); render(); }
     }
   });
 
@@ -800,24 +974,66 @@ function bind() {
 }
 
 function openSettings() {
-  const box = $('#rootsList');
-  box.innerHTML = '';
-  for (const r of state.data.roots) {
-    const item = el('div', 'root-item');
-    item.dataset.id = r.id;
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = r.enabled;
-    item.appendChild(cb);
-    const main = el('div', 'ri-main');
-    main.appendChild(el('div', 'ri-label', r.label + (r.kind === 'vendor' ? '（第三方）' : '') + ' · ' + (r.scope === 'global' ? '全局' : '项目')));
-    main.appendChild(el('div', 'ri-path', r.path));
-    item.appendChild(main);
-    box.appendChild(item);
-  }
+  // Work on a copy: closing the dialog without saving must not change anything.
+  state.editRoots = state.data.roots.map((r) => ({ ...r }));
+  renderRoots();
+  $('#newRootPath').value = '';
   $('#staleDays').value = state.data.settings.staleDays;
   $('#reviewDays').value = state.data.settings.reviewDays;
+  $('#recentDays').value = state.data.settings.recentDays;
   $('#settingsModal').hidden = false;
+}
+
+function renderRoots() {
+  const box = $('#rootsList');
+  box.innerHTML = '';
+  if (!state.editRoots.length) {
+    box.appendChild(el('div', 'ri-path', '还没有扫描位置。粘贴一个文件夹路径添加，或者运行 skilltidy init。'));
+  }
+  for (const r of state.editRoots) {
+    const item = el('div', 'root-item');
+    item.dataset.id = r.id || '';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = r.enabled !== false;
+    cb.title = '取消勾选会保留配置但不扫描';
+    cb.onchange = () => { r.enabled = cb.checked; };
+    item.appendChild(cb);
+    const main = el('div', 'ri-main');
+    main.appendChild(el('div', 'ri-label', (r.label || r.path) + (r.kind === 'vendor' ? '（第三方）' : '') + ' · ' + (r.scope === 'global' ? '全局' : '项目')));
+    main.appendChild(el('div', 'ri-path', r.path));
+    item.appendChild(main);
+    const del = el('button', 'btn ghost sm ri-del', '移除');
+    del.title = '只从扫描列表移除，不会删除磁盘上的任何文件';
+    del.onclick = () => {
+      state.editRoots = state.editRoots.filter((x) => x !== r);
+      renderRoots();
+    };
+    item.appendChild(del);
+    box.appendChild(item);
+  }
+}
+
+/** Add a folder by hand: the path someone knows about but `init` did not guess. */
+function addRootFromInput() {
+  const input = $('#newRootPath');
+  const raw = input.value.trim().replace(/^"+|"+$/g, '');
+  if (!raw) return;
+  if (state.editRoots.some((r) => String(r.path).toLowerCase() === raw.toLowerCase())) {
+    alert('这个路径已经在列表里了。');
+    return;
+  }
+  const label = raw.split(/[\\/]/).filter(Boolean).pop() || raw;
+  state.editRoots.push({
+    label,
+    path: raw,
+    device: '',
+    scope: 'project',
+    kind: 'mine',
+    enabled: true
+  });
+  input.value = '';
+  renderRoots();
 }
 
 bind();

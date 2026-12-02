@@ -43,6 +43,8 @@ skilltidy ui
 
 需要 Node 18+。没有编译步骤，也不需要手写配置——`init` 会去找 `.claude/skills`、`.codex/skills`、`.agents/skills`、`.workbuddy/skills`、`.codebuddy/skills` 以及常见的项目目录，主机和每个 WSL 发行版里都扫一遍。
 
+每个功能的具体行为、边界和已知缺口，见 [功能地图](docs/FEATURES.md)。
+
 ## 命令
 
 | 命令 | 作用 |

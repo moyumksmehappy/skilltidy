@@ -61,6 +61,16 @@ test('duplicate flag follows dupCount', () => {
   assert.strictEqual(rules.decorate(skill({ dupCount: 1 }), null, {}).flags.dup, false);
 });
 
+test('a skill edited this week is recent, and recent is not a decision', () => {
+  const fresh = rules.decorate(skill({ mtime: ago(0) }), null, { recentDays: 7 });
+  assert.strictEqual(fresh.flags.recent, true);
+  assert.strictEqual(fresh.decision, null, 'being new is not evidence of being wrong');
+  assert.strictEqual(fresh.status, 'new');
+
+  const old = rules.decorate(skill({ mtime: ago(10) }), null, { recentDays: 7 });
+  assert.strictEqual(old.flags.recent, false);
+});
+
 test('drift is a commit count, not a date', () => {
   const cfg = { driftCommits: 10 };
   assert.strictEqual(rules.decorate(skill({ driftCommits: 9 }), null, cfg).flags.drift, false);
