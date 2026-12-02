@@ -561,6 +561,14 @@ function render() {
       : '项目级技能：只在 ' + s.project + ' 里可见';
     ll.appendChild(pj);
     tdLoc.appendChild(ll);
+    // Which folder inside that root. Without it, "全局" says nothing about
+    // whether it is .claude, .agents or .codex that ships the skill.
+    const folder = s.folderLabel || (s.scope === 'global' ? '' : '仓库根');
+    if (folder) {
+      const sub = el('div', 'loc-sub', folder);
+      sub.title = s.dir;
+      tdLoc.appendChild(sub);
+    }
     tr.appendChild(tdLoc);
 
     // The ledger, moved out of the drawer and into the list: the question this

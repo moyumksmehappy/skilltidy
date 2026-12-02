@@ -106,6 +106,8 @@ WSL 脚本通过 base64 传入，因为 `wsl.exe` 会篡改命令行里的 `$变
 
 这条改动把 `docs/zh-TW/skills`、`skills/skills`、`plugins/plugin-dev` 这些假项目名收回到 `everything-claude-code`、`claude-plugins-official`，项目分组从 50 多个降到 20 出头。
 
+位置列还会显示**技能所在的文件夹**（相对全局根或仓库根），所以「全局」后面能看出是 `.claude/skills`、`.agents/skills` 还是 `.codex/skills/.system`；项目技能则显示它在仓库里的相对路径，落在仓库根时写「仓库根」。
+
 ### 稳定的技能 id
 
 `sha1(root id + 相对路径)` 取前 12 位。只要 root 的 id 不变，同一个技能换到另一台机器、另一个绝对路径下，id 仍然一样——这是多设备合并笔记的前提。
@@ -377,7 +379,7 @@ SKILL.md  →  SKILL.md.disabled
 |---|---|
 | 状态点 | 颜色对应 off / drift / dup / due / new / fresh |
 | 技能 | 名称 + 描述；停用、第三方带标签 |
-| 位置 | `WIN` / `WSL` 标记 + 项目名；全局技能是一个带底色的「全局」标签，和项目名在视觉上分开 |
+| 位置 | `WIN` / `WSL` 标记 + 项目名或「全局」标签，下面一行是技能所在的文件夹（`.claude/skills`、`docs/zh-TW/skills`、`仓库根`） |
 | 上次确认 | 「6 天前」或「从没」；超期标红 |
 | 更新 | 文件 mtime，相对时间 |
 | 标记 | `提交 +31`、`同名 ×3`、`该复查`、`worktree`、前 2 个标签 |

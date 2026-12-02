@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { recomputeDuplicates, classify } = require('../lib/engine');
+const { recomputeDuplicates, classify, folderOf, rootShort } = require('../lib/engine');
 
 function s(over) {
   return {
@@ -90,4 +90,30 @@ test('a global root pointed straight at a skills folder still reads as global', 
     id: 'g3', path: 'C:/Users/me/.claude/skills', scope: 'global'
   });
   assert.strictEqual(r.isGlobal, true);
+});
+
+/* Folder: which directory inside the root holds the skill. */
+
+test('folder is relative to the global root and drops the skill name', () => {
+  assert.strictEqual(folderOf('C:/Users/me/.claude/skills/deploy', 'C:/Users/me/.claude'), 'skills');
+});
+
+test('folder keeps the tool dir when the base is a repository', () => {
+  assert.strictEqual(folderOf('C:/repo/.claude/skills/deploy', 'C:/repo'), '.claude/skills');
+  assert.strictEqual(folderOf('C:/repo/docs/zh-TW/skills/deploy', 'C:/repo'), 'docs/zh-TW/skills');
+});
+
+test('a skill directly in the base has an empty folder', () => {
+  assert.strictEqual(folderOf('C:/repo/deploy', 'C:/repo'), '');
+});
+
+test('folders survive UNC paths', () => {
+  const dir = '\\\\wsl.localhost\\Ubuntu-20.04\\home\\me\\.agents\\skills\\deploy';
+  const base = '\\\\wsl.localhost\\Ubuntu-20.04\\home\\me\\.agents';
+  assert.strictEqual(folderOf(dir, base), 'skills');
+});
+
+test('a global root is named by its tool dir, not by the user folder', () => {
+  assert.strictEqual(rootShort('C:/Users/me/.claude'), '.claude');
+  assert.strictEqual(rootShort('C:/Users/me/.workbuddy/skills'), '.workbuddy/skills');
 });
