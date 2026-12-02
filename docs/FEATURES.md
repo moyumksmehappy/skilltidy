@@ -112,8 +112,9 @@ WSL 脚本通过 base64 传入，因为 `wsl.exe` 会篡改命令行里的 `$变
 项目名同理，不再靠「工具目录前一段」猜：
 
 1. 有 git 仓库 → 用 `rev-parse --show-toplevel` 的目录名，也就是**真实仓库名**
-2. 是 worktree → 回溯到 `.worktrees/` 之前的那一段，归回主仓库（若 worktree 就在根下、前面没有仓库名，只能退回仓库根）
-3. 都不成立 → 才退回路径猜测
+2. 是 worktree → 用 `rev-parse --git-common-dir` 找到主仓库，归到它名下。`git worktree add ../wt` 这种路径里没有 `worktrees/` 的目录也能认出来
+3. 仓库名本身是泛称（`scripts`、`src`、`skills`、`app` 等）→ 带上父目录，写成 `battery_scheduling/scripts`；否则不相干的项目会挤进同一个名字
+4. 都不成立 → 才退回路径猜测
 
 这条改动把 `docs/zh-TW/skills`、`skills/skills`、`plugins/plugin-dev` 这些假项目名收回到 `everything-claude-code`、`claude-plugins-official`，项目分组从 50 多个降到 20 出头。
 
@@ -550,7 +551,7 @@ npx skilltidy check --fail-on drift --drift-commits 25
 
 - GitHub About 描述与 topics 仍为空
 - git 只有 `v0.3.0` 一个 tag，`0.1.0` / `0.2.0` 没补
-- 测试覆盖 `frontmatter / rules / config / engine / origin / detect / git / toggle / sort` 共 106 个用例；`server` 与 DOM 渲染仍没有自动化测试
+- 测试覆盖 `frontmatter / rules / config / engine / origin / detect / git / toggle / sort / scan / worktree` 共 125 个用例；`server` 与 DOM 渲染仍没有自动化测试
 
 ### 已知的取舍
 
@@ -598,7 +599,7 @@ init ──→ config.json
 ## 14. 怎么确认这些功能还活着
 
 ```bash
-npm test        # 106 个用例：frontmatter / 规则 / 配置 / 引擎 / 来源 / 探测 / git / 停用 / 排序
+npm test        # 125 个用例：frontmatter / 规则 / 配置 / 引擎 / 来源 / 探测 / git / 停用 / 排序 / 扫描 / worktree
 
 # 用临时 HOME 完整跑一遍，不碰真实状态
 SKILLTIDY_HOME=/tmp/skilltidy-demo node bin/skilltidy.js init

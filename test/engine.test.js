@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { recomputeDuplicates, classify, folderOf, rootShort } = require('../lib/engine');
+const { recomputeDuplicates, classify, folderOf, rootShort, projectNameOf } = require('../lib/engine');
 
 function s(over) {
   return {
@@ -141,4 +141,20 @@ test('folder matching ignores case but keeps the original spelling', () => {
 test('a global root is named by its tool dir, not by the user folder', () => {
   assert.strictEqual(rootShort('C:/Users/me/.claude'), '.claude');
   assert.strictEqual(rootShort('C:/Users/me/.workbuddy/skills'), '.workbuddy/skills');
+});
+
+/* Project names: a repo called `scripts` needs its parent to mean anything. */
+
+test('a repository named after its role keeps the folder above it', () => {
+  assert.strictEqual(projectNameOf('/home/me/pros/battery_scheduling/scripts'), 'battery_scheduling/scripts');
+  assert.strictEqual(projectNameOf('/home/me/cor/claude-code-resource/skills'), 'claude-code-resource/skills');
+});
+
+test('a distinctive repository name is used as is', () => {
+  assert.strictEqual(projectNameOf('/home/me/pros/ai-customer-service-backend'), 'ai-customer-service-backend');
+  assert.strictEqual(projectNameOf('C:/Users/me/WorkBuddy'), 'WorkBuddy');
+});
+
+test('a drive root never becomes the qualifier', () => {
+  assert.strictEqual(projectNameOf('D:/repo'), 'repo');
 });
