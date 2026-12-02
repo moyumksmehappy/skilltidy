@@ -49,6 +49,7 @@ const state = {
   project: null,
   tag: null,
   origin: null,
+  scope: null,
   sort: 'attention',
   // null = use the sort's own default direction. Clicking the same header again
   // flips it, so this only ever holds an explicit 'asc' / 'desc'.
@@ -116,6 +117,7 @@ function syncUrl() {
   if (state.device) p.set('device', state.device);
   if (state.tag) p.set('tag', state.tag);
   if (state.origin) p.set('origin', state.origin);
+  if (state.scope) p.set('scope', state.scope);
   const qs = p.toString();
   history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
 }
@@ -138,6 +140,8 @@ function readUrl() {
   state.tag = p.get('tag') || null;
   const origin = p.get('origin');
   state.origin = origin === 'mine' || origin === 'upstream' ? origin : null;
+  const scope = p.get('scope');
+  state.scope = scope === 'global' || scope === 'project' ? scope : null;
 }
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -312,6 +316,7 @@ function filterSkills() {
     if (state.device) list = list.filter((s) => s.device === state.device);
     if (state.project) list = list.filter((s) => s.project === state.project);
     if (state.origin) list = list.filter((s) => s.origin === state.origin);
+    if (state.scope) list = list.filter((s) => s.scope === state.scope);
     if (state.tag) {
       const t = state.tag.toLowerCase();
       list = list.filter((s) => (s.meta.tags || []).some((x) => x.toLowerCase() === t));
@@ -394,6 +399,34 @@ function render() {
     };
     nav.appendChild(li);
   }
+
+  // scope - "is this skill available everywhere, or only inside one repo?"
+  const scopeList = $('#scopeList');
+  scopeList.innerHTML = '';
+  const scopePool = all.filter((s) => !s.meta.archived && !s.flags.disabled);
+  const globalCount = scopePool.filter((s) => s.scope === 'global').length;
+  const liAllScope = el('li');
+  if (!state.scope) liAllScope.classList.add('active');
+  liAllScope.appendChild(el('span', null, '全部范围'));
+  liAllScope.appendChild(el('span', 'cnt', scopePool.length));
+  liAllScope.onclick = () => { clearSearch(); state.scope = null; render(); };
+  scopeList.appendChild(liAllScope);
+  for (const o of [
+    { id: 'global', label: '全局技能', n: globalCount },
+    { id: 'project', label: '项目级技能', n: scopePool.length - globalCount }
+  ]) {
+    const li = el('li');
+    if (state.scope === o.id) li.classList.add('active');
+    li.appendChild(el('span', null, o.label));
+    li.appendChild(el('span', 'cnt', o.n));
+    li.onclick = () => {
+      clearSearch();
+      state.scope = state.scope === o.id ? null : o.id;
+      render();
+    };
+    scopeList.appendChild(li);
+  }
+  $('#scopeClear').hidden = !state.scope;
 
   // provenance - the first question about a skill you do not recognise
   const originList = $('#originList');
@@ -522,8 +555,10 @@ function render() {
     const tdLoc = el('td', 'c-loc');
     const ll = el('div', 'loc-line');
     ll.appendChild(el('span', 'chip ' + (s.os === 'wsl' ? 'wsl' : 'win'), osLabel(s.os)));
-    const pj = el('span', 'proj', projLabel(s));
-    pj.title = projLabel(s);
+    const pj = el('span', 'proj' + (s.scope === 'global' ? ' scope-global' : ''), projLabel(s));
+    pj.title = s.scope === 'global'
+      ? '全局技能：放在用户级目录，所有项目都能用'
+      : '项目级技能：只在 ' + s.project + ' 里可见';
     ll.appendChild(pj);
     tdLoc.appendChild(ll);
     tr.appendChild(tdLoc);
@@ -781,10 +816,13 @@ function bind() {
     state.project = null;
     state.device = null;
     state.tag = null;
+    state.scope = null;
+    state.origin = null;
     render();
   };
   $('#devClear').onclick = () => { clearSearch(); state.device = null; render(); };
   $('#tagClear').onclick = () => { clearSearch(); state.tag = null; render(); };
+  $('#scopeClear').onclick = () => { clearSearch(); state.scope = null; render(); };
   $('#originClear').onclick = () => { clearSearch(); state.origin = null; render(); };
   $('#backdrop').onclick = closeDrawer;
   $('#dClose').onclick = closeDrawer;

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { recomputeDuplicates } = require('../lib/engine');
+const { recomputeDuplicates, classify } = require('../lib/engine');
 
 function s(over) {
   return {
@@ -58,4 +58,36 @@ test('disabled copies drop out of the count', () => {
   recomputeDuplicates([a, b]);
   assert.strictEqual(a.dupCount, 1);
   assert.strictEqual(b.dupCount, 1);
+});
+
+/* Scope: where the skill sits decides, not which root walked it. */
+
+const globalRoot = { id: 'g', path: 'C:/Users/me/.claude', scope: 'global' };
+const projectRoot = { id: 'p', path: 'C:/work', scope: 'project' };
+
+test('a skill in the tool dir of a global root is global', () => {
+  const r = classify('C:/Users/me/.claude/skills/deploy', globalRoot);
+  assert.strictEqual(r.isGlobal, true);
+  assert.strictEqual(r.projectName, 'global');
+});
+
+test('a worktree inside a global root is a project checkout, not a global skill', () => {
+  const r = classify('C:/Users/me/.codex/worktrees/feat/scripts/.agents/skills/deploy', {
+    id: 'g2', path: 'C:/Users/me/.codex', scope: 'global'
+  });
+  assert.strictEqual(r.isGlobal, false, 'it lives in a worktree, so it belongs to that checkout');
+  assert.strictEqual(r.worktree, true);
+});
+
+test('a skill in a project repo is project-level even when nested in a tool dir', () => {
+  const r = classify('C:/work/api/.claude/skills/deploy', projectRoot);
+  assert.strictEqual(r.isGlobal, false);
+  assert.strictEqual(r.projectName, 'api');
+});
+
+test('a global root pointed straight at a skills folder still reads as global', () => {
+  const r = classify('C:/Users/me/.claude/skills/deploy', {
+    id: 'g3', path: 'C:/Users/me/.claude/skills', scope: 'global'
+  });
+  assert.strictEqual(r.isGlobal, true);
 });
