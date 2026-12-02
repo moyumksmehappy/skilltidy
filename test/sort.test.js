@@ -103,6 +103,14 @@ test('location falls through to the skill name inside one project', () => {
   assert.deepStrictEqual(names(sortSkills([z, a], 'location')), ['alpha', 'zeta']);
 });
 
+test('location groups by folder before name inside one project', () => {
+  // Same project, two copies in different skill folders: the folder decides,
+  // so `.claude/skills` sits together instead of interleaving by name.
+  const deep = skill({ name: 'aaa', device: 'windows', project: 'alpha', folder: 'docs/zh-TW/skills' });
+  const near = skill({ name: 'zzz', device: 'windows', project: 'alpha', folder: '.claude/skills' });
+  assert.deepStrictEqual(names(sortSkills([deep, near], 'location')), ['zzz', 'aaa']);
+});
+
 test('location compares fields separately, not as one NUL-joined string', () => {
   // The old implementation built `${device}\0${project}\0${name}` and compared
   // that as a single string. NUL is ignorable in CLDR collation, so the two

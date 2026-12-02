@@ -58,7 +58,7 @@
     review: { dir: 'asc', get: (s) => timeOr(s, 'reviewedAt') },
     mtime: { dir: 'desc', get: (s) => s.mtime || 0 },
     name: { dir: 'asc', get: (s) => s.name || '' },
-    location: { dir: 'asc', get: (s) => [s.device || '', projLabel(s) || '', s.name || ''] },
+    location: { dir: 'asc', get: (s) => [s.device || '', projLabel(s) || '', s.folder || '', s.name || ''] },
     project: { dir: 'asc', get: (s) => [projLabel(s) || '', s.name || ''] },
     age: { dir: 'desc', get: (s) => s.ageDays || 0 }
   };

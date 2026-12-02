@@ -147,6 +147,20 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** Back to the whole library: the escape hatch every empty state points at. */
+function showAll() {
+  clearSearch();
+  state.view = 'all';
+  state.sort = 'attention';
+  state.dir = null;
+  state.scope = null;
+  state.origin = null;
+  state.project = null;
+  state.device = null;
+  state.tag = null;
+  render();
+}
+
 /** Search is global, so touching any facet means "I am done searching". */
 function clearSearch() {
   if (!state.q) return;
@@ -643,6 +657,14 @@ function render() {
       const b = el('button', 'btn sm', '清除标签');
       b.onclick = () => { state.tag = null; render(); };
       empty.appendChild(b);
+    } else if (state.scope) {
+      empty.appendChild(el('h3', null, state.scope === 'global' ? '没有全局技能' : '没有项目级技能'));
+      empty.appendChild(el('p', null, state.scope === 'global'
+        ? '当前筛选下没有放在用户级目录里的技能。'
+        : '当前筛选下没有放在仓库里的技能。'));
+      const b = el('button', 'btn sm', '清除范围筛选');
+      b.onclick = () => { state.scope = null; render(); };
+      empty.appendChild(b);
     } else if (state.project || state.device) {
       empty.appendChild(el('h3', null, '这个筛选下没有符合条件的技能'));
       empty.appendChild(el('p', null, '当前限定在' + [state.device, projName(state.project)].filter(Boolean).join(' · ')));
@@ -653,7 +675,7 @@ function render() {
       empty.appendChild(el('h3', null, '最近没有技能被改动'));
       empty.appendChild(el('p', null, `过去 ${state.data.settings.recentDays} 天内没有 SKILL.md 被修改。这个窗口可以在设置里调整。`));
       const b = el('button', 'btn sm', '看全部技能');
-      b.onclick = () => { state.view = 'all'; render(); };
+      b.onclick = showAll;
       empty.appendChild(b);
     } else {
       empty.appendChild(el('h3', null, '这个视图下暂时没有技能'));
@@ -661,7 +683,7 @@ function render() {
         ? '没有发现证据说哪个技能不对：没有项目领先、没有重复副本。剩下的只是你还没确认过，去「待确认」里过一遍。'
         : '换个视图看看，或者确认这个分类是否为空。'));
       const b = el('button', 'btn sm', '看全部技能');
-      b.onclick = () => { state.view = 'all'; render(); };
+      b.onclick = showAll;
       empty.appendChild(b);
     }
   }
@@ -817,17 +839,7 @@ function bind() {
     };
   });
   $('#btnScan').onclick = scan;
-  $('#btnAll').onclick = () => {
-    clearSearch();
-    state.view = 'all';
-    state.sort = 'attention';
-    state.project = null;
-    state.device = null;
-    state.tag = null;
-    state.scope = null;
-    state.origin = null;
-    render();
-  };
+  $('#btnAll').onclick = showAll;
   $('#devClear').onclick = () => { clearSearch(); state.device = null; render(); };
   $('#tagClear').onclick = () => { clearSearch(); state.tag = null; render(); };
   $('#scopeClear').onclick = () => { clearSearch(); state.scope = null; render(); };

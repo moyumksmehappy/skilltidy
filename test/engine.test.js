@@ -92,6 +92,26 @@ test('a global root pointed straight at a skills folder still reads as global', 
   assert.strictEqual(r.isGlobal, true);
 });
 
+test('a global root at the home dir does not swallow repositories below it', () => {
+  const home = { id: 'h', path: 'C:/Users/me', scope: 'global' };
+  assert.strictEqual(classify('C:/Users/me/.claude/skills/deploy', home).isGlobal, true);
+  assert.strictEqual(classify('C:/Users/me/projects/foo/skills/deploy', home).isGlobal, false,
+    'a repo checkout under the home dir is a project skill');
+});
+
+test('a tool dir root does not swallow checkouts below it', () => {
+  const codex = { id: 'c', path: 'C:/Users/me/.codex', scope: 'global' };
+  assert.strictEqual(classify('C:/Users/me/.codex/skills/deploy', codex).isGlobal, true);
+  assert.strictEqual(classify('C:/Users/me/.codex/skills/.system/deploy', codex).isGlobal, true);
+  assert.strictEqual(classify('C:/Users/me/.codex/plugins/bar/skills/deploy', codex).isGlobal, false,
+    'a plugin pack is not a global skill');
+});
+
+test('one level of grouping inside a tool dir is still global', () => {
+  const claude = { id: 'c2', path: 'C:/Users/me/.claude', scope: 'global' };
+  assert.strictEqual(classify('C:/Users/me/.claude/skills/ops/deploy', claude).isGlobal, true);
+});
+
 /* Folder: which directory inside the root holds the skill. */
 
 test('folder is relative to the global root and drops the skill name', () => {
@@ -111,6 +131,11 @@ test('folders survive UNC paths', () => {
   const dir = '\\\\wsl.localhost\\Ubuntu-20.04\\home\\me\\.agents\\skills\\deploy';
   const base = '\\\\wsl.localhost\\Ubuntu-20.04\\home\\me\\.agents';
   assert.strictEqual(folderOf(dir, base), 'skills');
+});
+
+test('folder matching ignores case but keeps the original spelling', () => {
+  // git answers with canonical case, the config may not.
+  assert.strictEqual(folderOf('c:/users/me/repo/docs/zh-TW/skills/x', 'C:/Users/Me/Repo'), 'docs/zh-TW/skills');
 });
 
 test('a global root is named by its tool dir, not by the user folder', () => {
