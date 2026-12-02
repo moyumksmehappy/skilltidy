@@ -4,7 +4,8 @@
 
 - 规范主页：<https://agentskills.io/specification>
 - 标准仓库：<https://github.com/agentskills/agentskills>
-- 文档许可：CC-BY-4.0（仓库中代码为 Apache-2.0）
+- 治理：2026-11-04 起捐赠给 Linux 基金会（LF Projects, LLC），技术方向由 TSC 负责，向 Agentic AI Foundation 治理委员会报告
+- 许可：**规范文本 Apache-2.0**；除规范以外的文档 CC-BY-4.0
 - 抓取时间：见 `MANIFEST.json` 的 `fetchedAt`，每个文件的 sha256 也在里面
 
 内容由 `tools/fetch-agent-skills-spec.js` 直接下载原文（站点每页都有 `.md` 版本），**不要手改**：重跑脚本即可更新。
