@@ -66,6 +66,51 @@ test('a worktree outside the repo is named after the repo it came from', { skip:
       'the project is the repository, not the branch folder');
     assert.strictEqual(s.folder, '.agents/skills',
       'the folder is relative to the checkout the skill actually lives in');
+    assert.strictEqual(s.worktree, true,
+      'a second toplevel means a checkout of a branch, even without a worktrees/ segment');
+    assert.strictEqual(s.worktreeName, 'feature',
+      'the branch is the readable label, not the arbitrary folder name');
+    assert.strictEqual(s.worktreeFolder, 'wt-feature');
+    assert.ok(/billing-api$/.test(s.repoMain), 'repoMain points at the repository: ' + s.repoMain);
+
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+});
+
+test('a worktree under .worktrees/ is still recognised as one', { skip: !gitAvailable() && 'git not available' }, () => {
+  // The path heuristic collapses `.worktrees/<branch>` into the repository, so
+  // the project-level probe sees the main checkout and cannot tell. Only asking
+  // git from the skill's own folder recovers it.
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'st-wt2-'));
+  const repo = path.join(base, 'orders-api');
+  const wt = path.join(repo, '.worktrees', 'feat-orders');
+
+  fs.mkdirSync(repo, { recursive: true });
+  fs.writeFileSync(path.join(repo, 'README.md'), '# orders\n');
+  git(repo, ['init', '-q']);
+  git(repo, ['add', '.']);
+  git(repo, ['commit', '-q', '-m', 'init']);
+  git(repo, ['worktree', 'add', '-q', '-b', 'feat/orders', wt]);
+
+  const skillDir = path.join(wt, '.claude', 'skills', 'ship');
+  fs.mkdirSync(skillDir, { recursive: true });
+  fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '---\nname: ship\n---\n');
+
+  const cfg = {
+    roots: [{ id: 'p', path: base, scope: 'project', device: 'test', kind: 'mine', enabled: true, label: 'base' }],
+    vendorPatterns: [],
+    skipDirs: ['.git']
+  };
+
+  return scan(cfg, { git: false }).then((res) => {
+    const s = res.skills.find((x) => x.name === 'ship');
+    assert.ok(s, 'the skill in the worktree should have been scanned');
+    assert.strictEqual(s.worktree, true);
+    assert.strictEqual(s.worktreeName, 'feat/orders');
+    assert.strictEqual(s.worktreeFolder, 'feat-orders');
+    assert.strictEqual(s.folder, '.claude/skills',
+      'the folder is relative to the checkout, not the repository');
+    assert.strictEqual(s.project, 'orders-api');
 
     fs.rmSync(base, { recursive: true, force: true });
   });

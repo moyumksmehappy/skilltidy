@@ -35,7 +35,7 @@ SkillTidy 只回答两个问题：
 | 账本 | 确认「仍然成立」，到期提醒，确认可抵消 drift | 抽屉「确认仍然成立」 |
 | 元数据 | 收藏、标签、备注、归档；标签双源合并 | 抽屉「笔记」 |
 | 停用 | 改名 `SKILL.md → SKILL.md.disabled`，可逆、幂等 | 抽屉「停用」、`disable/enable` |
-| 看板 | 13 个视图、五维筛选（范围 / 设备 / 来源 / 标签 / 项目）、7 种排序、Markdown 预览、在线编辑 | `skilltidy ui` |
+| 看板 | 14 个视图、五维筛选（范围 / 设备 / 来源 / 标签 / 项目）、7 种排序、Markdown 预览、在线编辑 | `skilltidy ui` |
 | 命令行 | 8 个命令，`--json` 机器输出 | 终端 |
 | CI | 5 类规则可设门禁，命中退出码 1 | `check --fail-on` |
 | 多设备 | 笔记导出 / 导入，按字段合并 | 看板「设置」 |
@@ -72,7 +72,9 @@ WSL 脚本通过 base64 传入，因为 `wsl.exe` 会篡改命令行里的 `$变
 
 - **目录黑名单**：`.git`、`node_modules`、`.venv`、`dist`、`build`、`target`、`.next`、`cache`、`backups`、`marketplaces`、`.tmp`、`old-plugins` 等
 - **第三方路径**：命中 `/node_modules/`、`/.claude/plugins/marketplaces/`、`/.workbuddy/plugins/` 等模式 → 标记 `kind: vendor`，单独视图、置灰，但不参与 drift
-- **worktree**：路径里含 `.worktrees/` 或 `worktrees/` → 标记 `worktree`，跳过 drift（历史是重复的）
+- **worktree**：判定不看路径，而看 git——`rev-parse --show-toplevel`（这个 checkout 的根）与 `--git-common-dir`（主仓库）不一致就是 worktree。路径里的 `worktrees/` 只是线索：`git worktree add ../wt` 没有这个段，而叫 `.worktrees` 的目录也可能是普通文件夹
+  - 名字取 `rev-parse --abbrev-ref HEAD` 的分支名（`feat/langfuse`），分支名是哈希或 detached 时退回目录名（`050d`）
+  - 跳过 drift（历史是重复的），也不计入重复副本
 
 不跳插件缓存的话，一个 `.codex/.tmp/plugins` 就能塞进近千个技能，列表直接不可用。
 
@@ -339,7 +341,7 @@ SKILL.md  →  SKILL.md.disabled
 
 宽度低于 1180px 时导航**不会消失**，而是收进左上角的「☰ 导航」，从左侧滑出；点任意视图 / 设备 / 标签后自动收起，`Esc` 也能关。表格改为横向滚动，优先保留技能名、上次确认、标记三列。低于 820px 再收起时间列和品牌文字。
 
-### 13 个视图
+### 14 个视图
 
 | 视图 | 内容 |
 |---|---|
@@ -351,9 +353,10 @@ SKILL.md  →  SKILL.md.disabled
 | 该复查了 | 超过复查周期 |
 | 项目已领先 | drift |
 | 重复副本 | dup |
+| worktree 副本 | 同一个技能的多个分支 checkout，带分支名 |
 | 很久没动 | stale |
 | 收藏 | star |
-| 第三方 / 引用库 | vendor |
+| 上游 / 开源 | 来源判定为上游 |
 | 已停用 | 改名后的技能 |
 | 已归档 | archived |
 
@@ -394,7 +397,7 @@ SKILL.md  →  SKILL.md.disabled
 | 位置 | `WIN` / `WSL` 标记 + 项目名或「全局」标签，下面一行是技能所在的文件夹（`.claude/skills`、`docs/zh-TW/skills`、`仓库根`） |
 | 上次确认 | 「6 天前」或「从没」；超期标红 |
 | 更新 | 文件 mtime，相对时间 |
-| 标记 | `提交 +31`、`同名 ×3`、`该复查`、`worktree`、前 2 个标签 |
+| 标记 | `提交 +31`、`同名 ×3`、`该复查`、`wt feat/langfuse`（worktree 分支）、前 2 个标签 |
 | 收藏 | 星标，可直接点 |
 
 「上次确认」被特意搬进表格，而不是只放在抽屉里——这个工具存在的理由就是这一列。
@@ -551,7 +554,7 @@ npx skilltidy check --fail-on drift --drift-commits 25
 
 - GitHub About 描述与 topics 仍为空
 - git 只有 `v0.3.0` 一个 tag，`0.1.0` / `0.2.0` 没补
-- 测试覆盖 `frontmatter / rules / config / engine / origin / detect / git / toggle / sort / scan / worktree` 共 125 个用例；`server` 与 DOM 渲染仍没有自动化测试
+- 测试覆盖 `frontmatter / rules / config / engine / origin / detect / git / toggle / sort / scan / worktree` 共 127 个用例；`server` 与 DOM 渲染仍没有自动化测试
 
 ### 已知的取舍
 
@@ -599,7 +602,7 @@ init ──→ config.json
 ## 14. 怎么确认这些功能还活着
 
 ```bash
-npm test        # 125 个用例：frontmatter / 规则 / 配置 / 引擎 / 来源 / 探测 / git / 停用 / 排序 / 扫描 / worktree
+npm test        # 127 个用例：frontmatter / 规则 / 配置 / 引擎 / 来源 / 探测 / git / 停用 / 排序 / 扫描 / worktree
 
 # 用临时 HOME 完整跑一遍，不碰真实状态
 SKILLTIDY_HOME=/tmp/skilltidy-demo node bin/skilltidy.js init

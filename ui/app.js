@@ -20,6 +20,9 @@ const VIEWS = [
   { id: 'due', label: '该复查了', fn: (s) => s.flags.dueReview },
   { id: 'drift', label: '项目已领先', fn: (s) => s.flags.drift },
   { id: 'dup', label: '重复副本', fn: (s) => s.flags.dup },
+  // Not duplicates (that is the point), but they do inflate the list: one skill
+  // checked out once per branch. This is where you see which checkouts exist.
+  { id: 'worktree', label: 'worktree 副本', fn: (s) => s.worktree },
   { id: 'stale', label: '很久没动', fn: (s) => s.flags.stale },
   { id: 'starred', label: '收藏', fn: (s) => s.meta.star },
   { id: 'vendor', label: '上游 / 开源', fn: (s) => s.origin === 'upstream' },
@@ -70,6 +73,19 @@ const projLabel = Sort.projLabel;
 const projName = (p) => (p === 'global' ? '全局' : p);
 
 const DECISION_LABEL = { drift: '项目已领先', dup: '重复副本' };
+
+/**
+ * A worktree is one skill checked out N times, so the useful fact is which
+ * checkout this is and which branch it holds - the folder alone is often a hash
+ * like `050d`.
+ */
+function wtDetail(s) {
+  const lines = ['worktree：' + (s.worktreeName || '未知分支')];
+  if (s.worktreeFolder && s.worktreeFolder !== s.worktreeName) lines.push('目录：' + s.worktreeFolder);
+  if (s.project) lines.push('主仓库：' + s.project);
+  if (s.repoTop) lines.push(s.repoTop);
+  return lines.join('\n');
+}
 
 /** Short, human-readable provenance. The raw evidence stays in the tooltip. */
 function originBrief(s) {
@@ -610,7 +626,11 @@ function render() {
     if (s.flags.drift) tdB.appendChild(el('span', 'chip drift', '提交 +' + s.driftCommits));
     if (s.flags.dup) tdB.appendChild(el('span', 'chip dup', '同名 ×' + s.dupCount));
     if (s.flags.dueReview) tdB.appendChild(el('span', 'chip due', '该复查'));
-    if (s.worktree) tdB.appendChild(el('span', 'chip wt', 'worktree'));
+    if (s.worktree) {
+      const c = el('span', 'chip wt', 'wt ' + (s.worktreeName || '副本'));
+      c.title = wtDetail(s);
+      tdB.appendChild(c);
+    }
     (s.meta.tags || []).slice(0, 2).forEach((t) => tdB.appendChild(el('span', 'chip', t)));
     tr.appendChild(tdB);
 
@@ -726,6 +746,11 @@ function renderDrawerMeta(s) {
   box.appendChild(el('span', 'chip', s.device || '未知设备'));
   box.appendChild(el('span', 'chip', s.scope === 'global' ? '全局技能' : '项目技能'));
   box.appendChild(el('span', 'chip', projLabel(s)));
+  if (s.worktree) {
+    const c = el('span', 'chip wt', 'worktree · ' + (s.worktreeName || '副本'));
+    c.title = wtDetail(s);
+    box.appendChild(c);
+  }
   const oc = el('span', 'chip' + (s.origin === 'upstream' ? ' vendor' : ''),
     (s.origin === 'upstream' ? '上游' : '我的') + (originBrief(s) ? ' · ' + originBrief(s) : ''));
   oc.title = originDetail(s) + (s.originConfidence === 'low' ? '\n依据不足，可在「笔记」里改判' : '');

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { recomputeDuplicates, classify, folderOf, rootShort, projectNameOf } = require('../lib/engine');
+const { recomputeDuplicates, classify, folderOf, rootShort, projectNameOf, worktreeNameOf } = require('../lib/engine');
 
 function s(over) {
   return {
@@ -16,6 +16,17 @@ function s(over) {
     ...over
   };
 }
+
+test('a worktree is named after its branch folder', () => {
+  assert.strictEqual(
+    worktreeNameOf('\\\\wsl.localhost\\Ubuntu-20.04\\home\\me\\.codex\\worktrees\\050d\\scripts'),
+    '050d'
+  );
+  assert.strictEqual(worktreeNameOf('/home/me/pros/api/.worktrees/task1-clean'), 'task1-clean');
+  assert.strictEqual(worktreeNameOf('/home/me/pros/api/.worktrees/task1-clean/'), 'task1-clean');
+  // `git worktree add ../wt` leaves no marker; the caller falls back to the name.
+  assert.strictEqual(worktreeNameOf('/home/me/pros/wt-feature'), '');
+});
 
 test('worktree copies are one skill with N checkouts, not duplicates', () => {
   const main = s({ name: 'diagnose', headHash: 'a' });
