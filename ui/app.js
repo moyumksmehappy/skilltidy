@@ -3,6 +3,41 @@
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
+/**
+ * The dashboard is normally viewed inside an IDE preview pane, which is a
+ * sandboxed iframe: `confirm()` and `alert()` are dropped there and report
+ * nothing back, so a click looked like it did nothing at all. Everything that
+ * used to call them goes through these two.
+ */
+function toast(msg, kind) {
+  const t = $('#toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.className = 'toast' + (kind === 'err' ? ' err' : '');
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.hidden = true; }, kind === 'err' ? 5200 : 3000);
+}
+
+function askConfirm(title, message, okLabel) {
+  return new Promise((resolve) => {
+    const box = $('#confirmModal');
+    const done = (v) => {
+      box.hidden = true;
+      $('#confirmYes').onclick = null;
+      $('#confirmNo').onclick = null;
+      resolve(v);
+    };
+    $('#confirmTitle').textContent = title;
+    $('#confirmMsg').textContent = message;
+    $('#confirmYes').textContent = okLabel || '确认';
+    $('#confirmYes').onclick = () => done(true);
+    $('#confirmNo').onclick = () => done(false);
+    box.hidden = false;
+    $('#confirmYes').focus();
+  });
+}
+
 /** Sorting lives in sort.js so it can be unit-tested without a browser. */
 const Sort = window.SkillTidySort;
 const SORTS = Sort.SORTS;
@@ -301,7 +336,7 @@ async function scan() {
     state.data = await api('/api/scan', { method: 'POST' });
     render();
   } catch (e) {
-    alert('扫描失败：' + e.message);
+    toast('扫描失败：' + e.message, 'err');
   } finally {
     btn.disabled = false; btn.textContent = '重新扫描';
   }
@@ -900,11 +935,12 @@ function bind() {
     if (!s) return;
     const enable = !!s.flags.disabled;
     if (!enable) {
-      const ok = confirm(
-        '停用「' + s.name + '」？\n\n'
-        + '做法是把 SKILL.md 改名为 SKILL.md.disabled，内容一个字节都不会动。\n'
-        + 'agent 会立刻不再加载它，随时可以在这里点「启用」恢复。\n\n'
-        + '注意：如果这个目录在 git 仓库里，改名会显示为一次文件变更。'
+      const ok = await askConfirm(
+        '停用「' + s.name + '」',
+        '做法是把 SKILL.md 改名为 SKILL.md.disabled，内容一个字节都不会动。'
+        + 'agent 会立刻不再加载它，随时可以在这里点「启用」恢复。'
+        + '如果这个目录在 git 仓库里，改名会显示为一次文件变更。',
+        '停用'
       );
       if (!ok) return;
     }
@@ -924,7 +960,7 @@ function bind() {
       $('#dSaveHint').textContent = enable ? '已启用' : '已停用';
       setTimeout(() => { $('#dSaveHint').textContent = ''; }, 1800);
     } catch (e) {
-      alert('操作失败：' + e.message);
+      toast('操作失败：' + e.message, 'err');
     } finally {
       btn.disabled = false;
     }
@@ -982,7 +1018,7 @@ function bind() {
   $('#btnSaveSettings').onclick = async () => {
     const roots = state.editRoots.map((r) => ({ ...r, enabled: r.enabled !== false }));
     if (!roots.some((r) => r.enabled !== false)) {
-      alert('至少要保留一个启用的扫描位置。');
+      toast('至少要保留一个启用的扫描位置。', 'err');
       return;
     }
     const btn = $('#btnSaveSettings');
@@ -1003,7 +1039,7 @@ function bind() {
       $('#settingsModal').hidden = true;
       await scan();
     } catch (e) {
-      alert('保存失败：' + e.message);
+      toast('保存失败：' + e.message, 'err');
     } finally {
       btn.disabled = false;
       btn.textContent = '保存';
@@ -1022,9 +1058,9 @@ function bind() {
     try {
       const payload = JSON.parse(text);
       const r = await api('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      alert('已合并 ' + r.merged + ' 条笔记');
+      toast('已合并 ' + r.merged + ' 条笔记');
       await load();
-    } catch (err) { alert('导入失败：' + err.message); }
+    } catch (err) { toast('导入失败：' + err.message, 'err'); }
   };
 
   // keyboard
@@ -1033,7 +1069,8 @@ function bind() {
       e.preventDefault(); $('#q').focus();
     }
     if (e.key === 'Escape') {
-      if (!$('#settingsModal').hidden) $('#settingsModal').hidden = true;
+      if (!$('#confirmModal').hidden) $('#confirmNo').click();
+      else if (!$('#settingsModal').hidden) $('#settingsModal').hidden = true;
       else if (!$('#drawer').hidden) closeDrawer();
       else if ($('#sidebar').classList.contains('open')) toggleNav(false);
       else if (state.q) { clearSearch(); render(); }
@@ -1103,7 +1140,7 @@ function addRootFromInput() {
   const raw = input.value.trim().replace(/^"+|"+$/g, '');
   if (!raw) return;
   if (state.editRoots.some((r) => String(r.path).toLowerCase() === raw.toLowerCase())) {
-    alert('这个路径已经在列表里了。');
+    toast('这个路径已经在列表里了。', 'err');
     return;
   }
   const label = raw.split(/[\\/]/).filter(Boolean).pop() || raw;

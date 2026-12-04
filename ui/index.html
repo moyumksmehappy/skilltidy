@@ -210,6 +210,22 @@
   </div>
 </div>
 
+<!-- window.confirm / alert are blocked inside a sandboxed preview pane: they
+     return false without showing anything, so a click looks like it did
+     nothing. Both are replaced with in-page elements. -->
+<div class="modal" id="confirmModal" hidden>
+  <div class="modal-box sm">
+    <h2 id="confirmTitle">确认</h2>
+    <p class="modal-desc" id="confirmMsg"></p>
+    <div class="modal-actions">
+      <button class="btn sm" id="confirmNo">取消</button>
+      <button class="btn sm primary" id="confirmYes">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
 <script src="/static/sort.js"></script>
 <script src="/static/app.js"></script>
 </body>

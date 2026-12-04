@@ -286,6 +286,16 @@ tr.row-off td{opacity:.72}
   max-height:86vh;overflow:auto;box-shadow:var(--shadow);
 }
 .modal-box h2{font-size:15px;margin-bottom:6px}
+.modal-box.sm{width:min(420px,100%)}
+/* Native alert/confirm do not exist in the preview iframe, so both are drawn
+   here instead. */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+  background:#2B2B28;color:#fff;font-size:12.5px;line-height:1.5;
+  padding:9px 14px;border-radius:9px;z-index:70;box-shadow:var(--shadow);
+  max-width:min(560px,86vw);animation:fade .15s ease-out;
+}
+.toast.err{background:#8C2F2F}
 .modal-desc{color:var(--muted);font-size:12px;margin:0 0 14px;line-height:1.6}
 .roots{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
 .root-item{display:flex;align-items:flex-start;gap:8px;padding:8px;border:1px solid var(--line-soft);border-radius:8px}
