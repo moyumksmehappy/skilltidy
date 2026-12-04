@@ -269,6 +269,10 @@ npx skilltidy ui     # 打开看板 http://127.0.0.1:7788
 
 零依赖、不联网、默认只读。唯一的例外是 `disable` / `enable`：它把 `SKILL.md` 改名成 `SKILL.md.disabled`，让 agent 不再加载这个技能——内容一个字节不改，改回来就是完整恢复。
 
+## Changelog
+
+What changed between releases, and why, lives in [CHANGELOG.md](https://github.com/moyumksmehappy/skilltidy/blob/main/CHANGELOG.md).
+
 ## License
 
 MIT

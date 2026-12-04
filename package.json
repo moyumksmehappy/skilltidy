@@ -1,6 +1,6 @@
 {
   "name": "skilltidy",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Find the skills that stopped being true: count the commits that landed after each SKILL.md was last touched, group duplicate copies across Windows and WSL, tag them, keep a ledger of what you confirmed, and turn off the ones you no longer want loaded.",
   "license": "MIT",
   "type": "commonjs",
@@ -15,6 +15,7 @@
     "examples",
     "README.md",
     "README.zh-CN.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {

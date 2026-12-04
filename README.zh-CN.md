@@ -199,6 +199,10 @@ WSL 是唯一允许失败的探测。如果 `wsl.exe` 不存在、被禁用或�
 
 不是包管理器，不是注册中心，不是桌面应用，不是 SaaS。它读别的工具写下的东西，然后告诉你实情——只有一个刻意的例外：`disable` / `enable` 会重命名清单文件，因为「让 agent 别加载它」没法靠读来实现。
 
+## 更新日志
+
+每个版本改了什么、为什么改，见 [CHANGELOG.md](https://github.com/moyumksmehappy/skilltidy/blob/main/CHANGELOG.md)。
+
 ## License
 
 MIT
