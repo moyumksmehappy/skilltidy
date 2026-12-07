@@ -48,8 +48,8 @@ skilltidy ui
 
 Requires Node 18+. There is nothing to compile and nothing to configure by hand —
 `init` looks for `.claude/skills`, `.codex/skills`, `.agents/skills`,
-`.workbuddy/skills`, `.codebuddy/skills` and the usual project folders, on the host
-and inside every WSL distro.
+`.workbuddy/skills`, `.codebuddy/skills`, `.local/share/agent-skills` and the usual
+project folders, on the host and inside every WSL distro.
 
 ## Commands
 

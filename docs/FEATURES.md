@@ -51,7 +51,7 @@ SkillTidy 只回答两个问题：
 
 | 类型 | 具体路径 |
 |---|---|
-| 工具级技能目录 | `~/.claude/skills`、`~/.codex/skills`、`~/.agents/skills`、`~/.workbuddy/skills`、`~/.codebuddy/skills`、`~/.iflow/skills`、`~/.cursor/skills`、`~/.kiro/skills` |
+| 工具级技能目录 | `~/.claude/skills`、`~/.codex/skills`、`~/.agents/skills`、`~/.workbuddy/skills`、`~/.codebuddy/skills`、`~/.iflow/skills`、`~/.cursor/skills`、`~/.kiro/skills`、`~/.local/share/agent-skills`（XDG 数据目录，技能直接躺在里面，没有 `skills/` 这一层） |
 | 项目集合目录 | `~/code`、`~/projects`、`~/pros`、`~/workspace`、`~/src`、`~/dev`、`~/repos`、`~/git`、`~/WorkBuddy`、`~/source/repos` |
 | WSL（仅 Windows） | 每个发行版的上述两类路径，自动排除 `docker*` |
 

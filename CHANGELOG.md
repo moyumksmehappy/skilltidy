@@ -9,6 +9,26 @@ points at the last commit that carried that version in `package.json`, so the
 tree under the tag is right, but the tag date is the date it was attached, not
 the date of the release.
 
+## [Unreleased]
+
+### Added
+
+- **`~/.local/share/agent-skills` is detected.** Skill installers that do not
+  belong to one agent tool put their skills in the XDG data directory, directly
+  inside it rather than under a `skills/` segment, so every other candidate
+  location missed them. `init` now proposes it on the host and in each distro.
+
+### Fixed
+
+- **A cached scan is tied to the config that produced it.** Adding or editing a
+  scan root used to leave the dashboard serving the previous skill list until
+  someone pressed rescan, so a folder the config now included still answered
+  "not found" — indistinguishable from a skill that is genuinely missing. The
+  cache now carries a fingerprint of the discovery inputs (roots, skip dirs,
+  vendor patterns, git switches) and is dropped when they differ; thresholds stay
+  out of it, because they are applied when a skill is decorated and re-walking
+  the disk for them would be waste.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added

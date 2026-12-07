@@ -169,3 +169,59 @@ test('a distinctive repository name is used as is', () => {
 test('a drive root never becomes the qualifier', () => {
   assert.strictEqual(projectNameOf('D:/repo'), 'repo');
 });
+
+/* Cache key: a cached list is only reused for the config that produced it. */
+
+const { cacheKey } = require('../lib/engine');
+
+const baseCfg = () => ({
+  roots: [
+    { id: 'a', path: 'C:/Users/me/.claude', scope: 'global', kind: 'mine', enabled: true },
+    { id: 'b', path: '//wsl.localhost/Ubuntu-20.04/home/me/pros', scope: 'project', kind: 'mine', enabled: true, maxDepth: 8 }
+  ],
+  skipDirs: ['node_modules', '.git'],
+  vendorPatterns: ['/node_modules/'],
+  git: { enabled: true, wsl: false }
+});
+
+test('adding a scan root changes the cache key', () => {
+  const before = cacheKey(baseCfg());
+  const cfg = baseCfg();
+  cfg.roots.push({ id: 'c', path: '//wsl.localhost/Ubuntu-20.04/home/me/.local/share/agent-skills', scope: 'global', enabled: true });
+  assert.notStrictEqual(cacheKey(cfg), before,
+    'without this the dashboard keeps serving the old skill list for a config it no longer matches');
+});
+
+test('a disabled root does not count, an edited one does', () => {
+  const before = cacheKey(baseCfg());
+  const off = baseCfg();
+  off.roots[1].enabled = false;
+  assert.notStrictEqual(cacheKey(off), before);
+
+  const moved = baseCfg();
+  moved.roots[1].path = '//wsl.localhost/Ubuntu-20.04/home/me/projects';
+  assert.notStrictEqual(cacheKey(moved), before, 'the same root id at another path is another scan');
+});
+
+test('the cache key does not depend on root order', () => {
+  const flipped = baseCfg();
+  flipped.roots.reverse();
+  assert.strictEqual(cacheKey(flipped), cacheKey(baseCfg()));
+});
+
+test('thresholds are not discovery inputs, so they leave the key alone', () => {
+  const cfg = baseCfg();
+  cfg.staleDays = 1;
+  cfg.reviewDays = 2;
+  cfg.driftCommits = 3;
+  cfg.recentDays = 4;
+  cfg.port = 9999;
+  assert.strictEqual(cacheKey(cfg), cacheKey(baseCfg()),
+    'these are applied when a skill is decorated, and a full re-walk for them is waste');
+});
+
+test('turning git off is a different scan, not a decorate-time tweak', () => {
+  const cfg = baseCfg();
+  cfg.git = { enabled: true, wsl: true };
+  assert.notStrictEqual(cacheKey(cfg), cacheKey(baseCfg()));
+});
