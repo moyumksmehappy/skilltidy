@@ -30,8 +30,8 @@ CI (`.github/workflows/ci.yml`) runs three things, and all three must be green:
 
 ## The floor is a ratchet
 
-At the time of writing: 42.15% lines, 83.79% branches, 39.04% functions, against
-thresholds of 41 / 82 / 38. Those numbers are a floor to raise, never a target to
+At the time of writing: 72.8% lines, 83.8% branches, 77.3% functions, against
+thresholds of 70 / 82 / 75. Those numbers are a floor to raise, never a target to
 rest on. When you add tests, raise them in the same commit.
 
 Never lower a threshold to get a change through. A floor that blocks you is
@@ -80,6 +80,13 @@ known gap, not a licence: it is the largest untested surface in the project.
 - **Test the boundary, not the middle.** Degradation paths matter more than the
   happy path: an unavailable `wsl.exe`, an unparseable date, a config file that
   half-parses.
+- **A test has to mean the same thing on every platform.** The suite runs on
+  Linux, macOS and Windows, so an assertion that only holds on one of them is not
+  a test, it is a red CI run somewhere else. Two ways out, in order of preference:
+  inject the thing that differs (`platform`, `run`, `probeWsl`) and assert the
+  contract everywhere, or skip with a stated reason. Reaching for the real
+  `process.platform` or the real `wsl.exe` inside an assertion is how a green
+  suite becomes a red one on three of nine matrix jobs.
 
 ## Layout
 

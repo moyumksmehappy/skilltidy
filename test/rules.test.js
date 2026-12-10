@@ -27,8 +27,7 @@ test('fresh skill nobody reviewed is flagged unreviewed, not stale', () => {
   const s = rules.decorate(skill({ mtime: ago(5) }), null, { staleDays: 90, reviewDays: 45 });
   assert.strictEqual(s.flags.stale, false);
   assert.strictEqual(s.flags.unreviewed, true);
-  assert.strictEqual(s.flags.neverReviewed, true);
-  assert.strictEqual(s.status, 'new');
+  assert.strictEqual(s.flags.neverReviewed, true);  assert.strictEqual(s.status, 'new');
 });
 
 test('age alone does not make a skill a decision', () => {
@@ -231,4 +230,19 @@ test('tagCounts ignores the case of a tag and sorts by use', () => {
   assert.strictEqual(counts.length, 2);
   assert.strictEqual(counts[0].n, 2);
   assert.strictEqual(counts[0].tag.toLowerCase(), 'deploy');
+});
+
+test('attention ranks drift above a duplicate, and a calm skill below every flag', () => {
+  // The score is what the default sort uses, so the *order* of the weights is
+  // the thing worth testing - not the particular numbers.
+  const some = (flags) => ({ flags: { drift: false, dup: false, dueReview: false, stale: false, neverReviewed: false, aging: false, ...flags } });
+  const only = (flag) => rules.attentionScore(some({ [flag]: true }));
+
+  assert.strictEqual(rules.attentionScore(some({})), 0);
+  assert.ok(only('drift') > only('dup'), 'evidence of change outranks a copy');
+  assert.ok(only('dup') > only('dueReview'));
+  assert.ok(only('dueReview') > only('stale'));
+  assert.ok(only('stale') > only('neverReviewed'));
+  assert.ok(only('neverReviewed') > only('aging'));
+  assert.ok(only('aging') > 0);
 });

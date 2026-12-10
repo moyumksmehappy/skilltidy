@@ -591,7 +591,8 @@ npx skilltidy check --fail-on drift --drift-commits 25
 - GitHub About 描述与 topics 仍为空（只能在网页上填，机器上没有 `gh` 时改不了）
 - tag 补齐了 `v0.1.0` / `v0.2.0` / `v0.3.0` / `v0.4.0`。前两个是事后补的，指向「最后一次带着该版本号的提交」，所以 tag 的日期是补挂那天，不是发布那天——`CHANGELOG.md` 开头写了这一点，免得以后误读
 - `CHANGELOG.md` 从 `0.1.0` 写起，而不是从当前版本开始：0.1.0 到 0.3.0 之间隔了什么，原先只有提交记录记得
-- 测试覆盖 `frontmatter / rules / config / engine / origin / detect / git / toggle / sort / scan / worktree / pack` 共 150 个用例；`server` 与 DOM 渲染仍没有自动化测试
+- 测试覆盖 `frontmatter / rules / config / engine / origin / detect / git / drift / toggle / sort / scan / worktree / pack / wsl-parse / wsl-adapter / fs-adapter` 共 199 个用例；`server` 与 DOM 渲染仍没有自动化测试
+- 覆盖率门槛（Linux 实测约 72.8% 行 / 83.8% 分支 / 77.3% 函数，门槛 70 / 82 / 75）。WSL 适配器的真实 IO 与 `server.js` 的路由仍是主要空白
 
 ### 已知的取舍
 
@@ -640,7 +641,8 @@ init ──→ config.json
 ## 14. 怎么确认这些功能还活着
 
 ```bash
-npm test        # 127 个用例：frontmatter / 规则 / 配置 / 引擎 / 来源 / 探测 / git / 停用 / 排序 / 扫描 / worktree
+npm test        # 199 个用例：frontmatter / 规则 / 配置 / 引擎 / 来源 / 探测 / git / drift / 停用 / 排序 / 扫描 / worktree / pack / WSL 解析
+npm run test:coverage  # 同上，另加覆盖率门槛（需要 Node >= 22.8）
 
 # 用临时 HOME 完整跑一遍，不碰真实状态
 SKILLTIDY_HOME=/tmp/skilltidy-demo node bin/skilltidy.js init

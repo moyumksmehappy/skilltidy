@@ -26,7 +26,19 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: unit tests
-        run: npm test
+        shell: bash
+        # A failing test is reported as an annotation, not only as a wall of log
+        # text: without this, "unit tests" says exit code 1 and you have to open
+        # the raw log on the right platform to learn which test it was.
+        run: |
+          set +e
+          node --test --test-reporter=tap > "$RUNNER_TEMP/unit.tap" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/unit.tap"
+          if [ "$code" -ne 0 ]; then
+            grep -E '^not ok ' "$RUNNER_TEMP/unit.tap" | sed -E 's/^not ok [0-9]+ - /::error::/' || true
+          fi
+          exit "$code"
       - name: cli is executable
         run: node bin/skilltidy.js --version
 
@@ -34,10 +46,10 @@ jobs:
   # see: `npm test` passes just as happily when nothing covers the new code. So
   # the rule is a floor on coverage rather than a count of tests.
   #
-  # The numbers are a floor to raise, never a target to rest on. They sit just
-  # under the reading of the day, which makes them a ratchet: any module that
-  # arrives without tests drags the average down far enough to fail here (a
-  # ~200-line untested file costs about 1.5 points on a 2.4k-line lib).
+  # The numbers are read off the Linux run and kept about a point and a half
+  # under it, which makes them a ratchet: any module that arrives without tests
+  # drags the average down far enough to fail here (a ~200-line untested file
+  # costs about 1.5 points on a 4k-line lib).
   #
   # test/modules.test.js requires every module on purpose. Node's coverage report
   # only lists files a test has already loaded, so without that test a brand new

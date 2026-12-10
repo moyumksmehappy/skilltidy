@@ -27,12 +27,32 @@ the date of the release.
   belong to one agent tool put their skills in the XDG data directory, directly
   inside it rather than under a `skills/` segment, so every other candidate
   location missed them. `init` now proposes it on the host and in each distro.
+- **Drift has a test that runs real git.** Every scan test passed `{ git: false }`
+  for speed, which left the commit count - the number the whole tool is about -
+  completely unexercised. The filter that skips worktrees, vendor packs and
+  switched-off skills is covered now, along with the no-git-machine fallback.
+- **A failing test shows up as a check annotation in CI.** "unit tests: exit
+  code 1" used to be the whole story; the TAP reporter's failing lines are
+  echoed as `::error::` now, so the job page names the test.
 
 ### Fixed
 
-- A repository cloned into two shapes (`x` and `x/skills`) produced two labels
-  for one collection, so neither half could be handled as a whole. Packs are
+- **A repository cloned into two shapes (`x` and `x/skills`) produced two labels
+  for one collection,** so neither half could be handled as a whole. Packs are
   named by remote when there is one.
+- **The test suite was asserting Windows-only behaviour, so CI had been red on
+  Linux and macOS for several commits.** Five detection tests called
+  `detectAll()` without a `platform` and expected the WSL error path, which only
+  exists on Windows; the guides said "a test has to mean the same thing on every
+  platform" and there was nothing enforcing it. Detection now takes a `platform`
+  seam, the tests assert the contract on all nine matrix jobs, and the rule is
+  written down in `AGENTS.md` next to the tests it governs.
+- **The WSL adapter could not be tested where it could not run.** Its parser and
+  its shell-script builder were one Windows-only body, so the tab/base64/UTF-16
+  handling was invisible on the Linux runner that measures coverage. The parsers
+  are pure functions now, the adapter takes `run` and `isWin` as seams, and both
+  halves have tests - including the UTF-16 BOM case, which the old `buf[1] === 0`
+  check missed and which turned a real distro list into mojibake.
 - **A cached scan is tied to the config that produced it.** Adding or editing a
   scan root used to leave the dashboard serving the previous skill list until
   someone pressed rescan, so a folder the config now included still answered
