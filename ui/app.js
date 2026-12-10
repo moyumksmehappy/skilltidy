@@ -88,6 +88,10 @@ const state = {
   tag: null,
   origin: null,
   scope: null,
+  // Which published pack the list is narrowed to - "everything from
+  // mattpocock/skills". Kept apart from `origin` (mine vs upstream), because a
+  // pack can be yours and a repo can be neither.
+  pack: null,
   sort: 'attention',
   // null = use the sort's own default direction. Clicking the same header again
   // flips it, so this only ever holds an explicit 'asc' / 'desc'.
@@ -108,6 +112,89 @@ const projLabel = Sort.projLabel;
 const projName = (p) => (p === 'global' ? '全局' : p);
 
 const DECISION_LABEL = { drift: '项目已领先', dup: '重复副本' };
+
+/** How a pack was recognised, shown as the row's tooltip. */
+const PACK_WHY = {
+  lock: '来自安装清单记录的来源',
+  path: '按目录路径 / 检出的仓库归类',
+  remote: '按 git remote 归类'
+};
+
+/**
+ * The bulk bar appears only when a pack is selected. It acts on the whole pack,
+ * including copies that are already off or archived, and says so - acting on
+ * the visible rows instead would silently skip exactly the ones you just turned
+ * off and are trying to turn back on.
+ */
+function renderBulkBar() {
+  const bar = $('#bulkBar');
+  if (!bar) return;
+  const group = state.pack ? state.data.skills.filter((s) => s.packId === state.pack) : [];
+  if (!group.length) { bar.hidden = true; return; }
+  const off = group.filter((s) => s.flags.disabled).length;
+  const arch = group.filter((s) => s.meta.archived).length;
+  const bits = [`${group[0].packLabel || state.pack}：${group.length} 个`];
+  if (off) bits.push(`已停用 ${off}`);
+  if (arch) bits.push(`已归档 ${arch}`);
+  $('#bulkLabel').textContent = bits.join(' · ');
+  bar.hidden = false;
+}
+
+async function bulkRun(action, extra) {
+  const group = state.pack ? state.data.skills.filter((s) => s.packId === state.pack) : [];
+  const ids = group.map((s) => s.id);
+  if (!ids.length) return;
+
+  if (action === 'disable') {
+    const ok = await askConfirm(`停用这一组的 ${ids.length} 个技能？`,
+      '把 SKILL.md 改名成 SKILL.md.disabled，agent 就不再加载它。内容一个字节不改，改回来即恢复。', '停用');
+    if (!ok) return;
+  }
+  if (action === 'archive') {
+    const ok = await askConfirm(`归档这一组的 ${ids.length} 个技能？`,
+      '归档后它们从列表里消失，文件不动。视图「已归档」里可以取消归档。', '归档');
+    if (!ok) return;
+  }
+  if (action === 'confirm') {
+    // The ledger means "I looked at this". Stamping 27 at once is a claim the
+    // dashboard cannot verify, so it asks before writing it down.
+    const ok = await askConfirm(`给 ${ids.length} 个技能一起盖章？`,
+      '账本记的是「你看过它，它仍然成立」。一次确认一整组，等于宣称你逐个看过——如果不是，以后它不会再提醒你。', '仍然全部成立');
+    if (!ok) return;
+  }
+
+  try {
+    const r = await api('/api/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ids, ...(extra || {}) })
+    });
+    state.data = r.state;
+    render();
+    if (r.failed && r.failed.length) {
+      toast(`${r.changed} 个成功，${r.failed.length} 个失败：${r.failed[0].error}`, 'err');
+    } else {
+      toast(`${r.changed} 个已处理`);
+    }
+  } catch (e) {
+    toast('批量操作失败：' + e.message, 'err');
+  }
+}
+
+function bindBulk() {
+  const applyTag = () => {
+    const v = $('#bulkTag').value.trim();
+    if (!v) { toast('先写一个标签名', 'err'); return; }
+    bulkRun('tag', { tags: [v] }).then(() => { $('#bulkTag').value = ''; });
+  };
+  $('#bulkDisable').onclick = () => bulkRun('disable');
+  $('#bulkEnable').onclick = () => bulkRun('enable');
+  $('#bulkArchive').onclick = () => bulkRun('archive');
+  $('#bulkUnarchive').onclick = () => bulkRun('unarchive');
+  $('#bulkConfirm').onclick = () => bulkRun('confirm');
+  $('#bulkTagBtn').onclick = applyTag;
+  $('#bulkTag').onkeydown = (e) => { if (e.key === 'Enter') applyTag(); };
+}
 
 /**
  * A worktree is one skill checked out N times, so the useful fact is which
@@ -169,6 +256,7 @@ function syncUrl() {
   if (state.tag) p.set('tag', state.tag);
   if (state.origin) p.set('origin', state.origin);
   if (state.scope) p.set('scope', state.scope);
+  if (state.pack) p.set('pack', state.pack);
   const qs = p.toString();
   history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
 }
@@ -193,6 +281,7 @@ function readUrl() {
   state.origin = origin === 'mine' || origin === 'upstream' ? origin : null;
   const scope = p.get('scope');
   state.scope = scope === 'global' || scope === 'project' ? scope : null;
+  state.pack = p.get('pack') || null;
 }
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -209,6 +298,7 @@ function showAll() {
   state.project = null;
   state.device = null;
   state.tag = null;
+  state.pack = null;
   render();
 }
 
@@ -382,6 +472,7 @@ function filterSkills() {
     if (state.project) list = list.filter((s) => s.project === state.project);
     if (state.origin) list = list.filter((s) => s.origin === state.origin);
     if (state.scope) list = list.filter((s) => s.scope === state.scope);
+    if (state.pack) list = list.filter((s) => s.packId === state.pack);
     if (state.tag) {
       const t = state.tag.toLowerCase();
       list = list.filter((s) => (s.meta.tags || []).some((x) => x.toLowerCase() === t));
@@ -515,6 +606,46 @@ function render() {
     originList.appendChild(li);
   }
   $('#originClear').hidden = !state.origin;
+
+  // packs - "everything that came from this one place". The facets above slice
+  // by a property of one skill; this one slices by provenance, which is the only
+  // grouping you can act on as a set: 27 skills from one repository are one
+  // decision, not 27.
+  const packList = $('#packList');
+  packList.innerHTML = '';
+  const packCounts = new Map();
+  for (const s of all) {
+    if (!s.packId || s.meta.archived || s.flags.disabled) continue;
+    packCounts.set(s.packId, (packCounts.get(s.packId) || 0) + 1);
+  }
+  const liAllPack = el('li');
+  if (!state.pack) liAllPack.classList.add('active');
+  liAllPack.appendChild(el('span', null, '全部安装包'));
+  liAllPack.appendChild(el('span', 'cnt', [...packCounts.values()].reduce((a, b) => a + b, 0)));
+  liAllPack.onclick = () => { clearSearch(); state.pack = null; render(); };
+  packList.appendChild(liAllPack);
+  // A pack of one is just a skill: acting on it is the row's own menu, and the
+  // list would otherwise be dominated by one-skill repositories.
+  const packRows = [...packCounts.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]);
+  if (!packRows.length) {
+    const li = el('li');
+    li.appendChild(el('span', null, '没有成组的安装来源'));
+    li.style.color = 'var(--faint)';
+    packList.appendChild(li);
+  }
+  for (const [id, n] of packRows.slice(0, 30)) {
+    const sample = all.find((s) => s.packId === id) || {};
+    const li = el('li');
+    if (state.pack === id) li.classList.add('active');
+    li.appendChild(el('span', null, sample.packLabel || id));
+    li.appendChild(el('span', 'cnt', n));
+    li.title = PACK_WHY[sample.packWhy] || '';
+    li.onclick = () => { clearSearch(); state.pack = state.pack === id ? null : id; render(); };
+    packList.appendChild(li);
+  }
+  $('#packClear').hidden = !state.pack;
+
+  renderBulkBar();
 
   // devices
   const devList = $('#devList');
@@ -904,6 +1035,8 @@ function bind() {
   $('#tagClear').onclick = () => { clearSearch(); state.tag = null; render(); };
   $('#scopeClear').onclick = () => { clearSearch(); state.scope = null; render(); };
   $('#originClear').onclick = () => { clearSearch(); state.origin = null; render(); };
+  $('#packClear').onclick = () => { clearSearch(); state.pack = null; render(); };
+  bindBulk();
   $('#backdrop').onclick = closeDrawer;
   $('#dClose').onclick = closeDrawer;
   $('#btnNav').onclick = () => toggleNav();

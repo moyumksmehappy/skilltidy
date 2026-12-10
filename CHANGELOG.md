@@ -13,6 +13,16 @@ the date of the release.
 
 ### Added
 
+- **Packs: skills that came from the same place are one group.** Three kinds of
+  evidence, strongest first - an installer's `.skill-lock.json` (which names
+  `mattpocock/skills` outright), the git remote of the checkout, or a vendor path
+  pattern. A skill with none of them gets no pack rather than a guess, because
+  the label is what a bulk action is aimed at.
+- **Acting on a whole pack.** Selecting one shows a bar with disable, enable,
+  archive, unarchive, tag and confirm, applied to every skill in the pack -
+  including copies already off or archived, since those are exactly the ones you
+  want back. One failing folder does not abort the other twenty-six; the failures
+  come back as a list.
 - **`~/.local/share/agent-skills` is detected.** Skill installers that do not
   belong to one agent tool put their skills in the XDG data directory, directly
   inside it rather than under a `skills/` segment, so every other candidate
@@ -20,6 +30,9 @@ the date of the release.
 
 ### Fixed
 
+- A repository cloned into two shapes (`x` and `x/skills`) produced two labels
+  for one collection, so neither half could be handled as a whole. Packs are
+  named by remote when there is one.
 - **A cached scan is tied to the config that produced it.** Adding or editing a
   scan root used to leave the dashboard serving the previous skill list until
   someone pressed rescan, so a folder the config now included still answered

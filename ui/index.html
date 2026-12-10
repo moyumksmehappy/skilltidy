@@ -64,6 +64,11 @@
     </section>
 
     <section class="side-block">
+      <h3>安装包 <span class="hint" id="packClear" hidden>清除</span></h3>
+      <ul class="nav small scroll" id="packList"></ul>
+    </section>
+
+    <section class="side-block">
       <h3>设备 / 位置 <span class="hint" id="devClear">清除</span></h3>
       <ul class="nav small" id="devList"></ul>
     </section>
@@ -98,6 +103,18 @@
           <option value="age">按龄期</option>
         </select>
       </div>
+    </div>
+    <div class="bulk-bar" id="bulkBar" hidden>
+      <span class="bulk-label" id="bulkLabel"></span>
+      <span class="bulk-actions">
+        <input id="bulkTag" class="bulk-tag" placeholder="标签名" size="10" aria-label="给这一组加标签">
+        <button class="btn ghost sm" id="bulkTagBtn">打标签</button>
+        <button class="btn ghost sm" id="bulkConfirm">全部确认</button>
+        <button class="btn ghost sm" id="bulkArchive">归档</button>
+        <button class="btn ghost sm" id="bulkUnarchive">取消归档</button>
+        <button class="btn ghost sm" id="bulkEnable">启用</button>
+        <button class="btn ghost sm" id="bulkDisable">停用</button>
+      </span>
     </div>
     <div class="table-wrap">
       <table class="grid">

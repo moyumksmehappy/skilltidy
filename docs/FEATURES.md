@@ -32,10 +32,11 @@ SkillTidy 只回答两个问题：
 | 扫描 | 主机原生遍历 / WSL 内部 `find`，两套适配器 | `scan`、看板「重新扫描」 |
 | 判断 | drift（提交数）、重复副本、该复查、很久没动、从没确认 | 自动 |
 | 来源 | 我的 / 上游，按路径 + git remote 判定，可手动改判 | 侧栏「来源」 |
+| 安装包 | 同一处来的一批技能归组（安装清单 / remote / 路径），可整组停用、归档、打标签 | 侧栏「安装包」+ 批量条 |
 | 账本 | 确认「仍然成立」，到期提醒，确认可抵消 drift | 抽屉「确认仍然成立」 |
 | 元数据 | 收藏、标签、备注、归档；标签双源合并 | 抽屉「笔记」 |
 | 停用 | 改名 `SKILL.md → SKILL.md.disabled`，可逆、幂等 | 抽屉「停用」、`disable/enable` |
-| 看板 | 14 个视图、五维筛选（范围 / 设备 / 来源 / 标签 / 项目）、7 种排序、Markdown 预览、在线编辑 | `skilltidy ui` |
+| 看板 | 14 个视图、六维筛选（范围 / 设备 / 来源 / 安装包 / 标签 / 项目）、7 种排序、Markdown 预览、在线编辑 | `skilltidy ui` |
 | 命令行 | 8 个命令，`--json` 机器输出 | 终端 |
 | CI | 5 类规则可设门禁，命中退出码 1 | `check --fail-on` |
 | 多设备 | 笔记导出 / 导入，按字段合并 | 看板「设置」 |
@@ -362,21 +363,54 @@ SKILL.md  →  SKILL.md.disabled
 
 除「全部技能」外，普通视图都**排除**已停用与已归档；「已停用」「已归档」是各自的收容所。每个视图名字后面带实时计数。
 
-### 五个可叠加的筛选
+### 六个可叠加的筛选
 
 - **范围**：全局技能 / 项目级技能（判定规则见第 2 节）
 - **设备 / 位置**：`WSL Ubuntu`、`主机名 (win32)` …
 - **来源**：我的 / 上游开源
+- **安装包**：同一处来的技能归成一组（见下）
 - **标签**：按使用次数排序，最多 40 个
 - **项目**：按技能数量排序，最多 40 个
 
-视图 × 范围 × 设备 × 来源 × 标签 × 项目，可以任意组合，全部落在 URL 里：
+视图 × 范围 × 设备 × 来源 × 安装包 × 标签 × 项目，可以任意组合，全部落在 URL 里：
 
 ```
-/?view=drift&scope=project&device=WSL%20Ubuntu&tag=ops&project=infra&sort=age
+/?view=drift&scope=project&device=WSL%20Ubuntu&pack=lock%3Amattpocock%2Fskills&tag=ops&sort=age
 ```
 
 刷新、收藏、发给别人都还能落回同一屏。抽屉用 `#<skill-id>`，也能直接分享到某个技能。
+
+### 安装包：识别「同一处来的一批」，然后整组处理
+
+侧栏的「来源」回答的是**这是谁的**（我的 / 上游）；「安装包」回答的是**从哪儿来的一批**——`mattpocock/skills` 31 个、`affaan-m/everything-claude-code` 48 个、`apifox.com` 8 个。两条轴独立：自己的仓库也可以是「一个包」。
+
+判定按证据强度三级（`lib/engine.js` 的 `assignPacks`）：
+
+| 依据 | 条件 | 标签 |
+|---|---|---|
+| 安装清单 | 扫描根下有 `.skill-lock.json`，按**技能名**命中 | 清单里写的 `source`，如 `mattpocock/skills` |
+| git remote | 技能所在仓库有 remote（vendor 也算） | `owner/repo` |
+| 目录路径 | 没有 remote，但命中 `vendorPatterns` | 路径片段，如 `claude-code-resource` |
+
+没有证据就**不给包**，不猜。宁可不分组，也不把无关技能塞进同一个标签——因为这个标签后面挂着「整组处理」。
+
+三条防止误判的规则：
+
+- 清单按名字匹配，所以只用于**全局**、**不在 git 里**、**非 vendor** 的技能。项目里自己写的 `tdd` 不会被算进别人的包
+- remote 优先于目录路径：同一个仓库被 clone 成 `x` 和 `x/skills` 两种形状时，两边必须落到同一个包里，否则侧栏会显示半个集合，两边都没法整组处理
+- 只列 ≥ 2 个的包。一个包只有一个技能时，「整组处理」和单行操作没区别，只会把列表塞满
+
+选中某个包后，表格上方出现**批量条**：
+
+```
+mattpocock/skills：31 个 · 已停用 2 · 已归档 1   [标签名][打标签][全部确认][归档][取消归档][启用][停用]
+```
+
+它作用于**整个包**（含已停用、已归档的副本），不是当前筛选出来的行——否则你刚停用的那几个永远勾不回来。计数写在左边，免得你以为只处理了可见的那几行。
+
+停用、归档、全部确认都要过一次确认框；打标签不要。**归档**只写 `meta.json`，**停用**会改文件名（`SKILL.md` → `SKILL.md.disabled`），这也是批量条里唯一会碰你文件的动作。
+
+单个技能失败不会中断整组：接口收集 `failed[]` 返回，成功的照常落库，界面用红色 toast 报第一个失败原因。
 
 **搜索是唯一的例外**：输入关键词时不再受当前视图和筛选限制，直接在**全部技能**里查（含已停用、已归档），表头会显示「搜索结果 · 全部技能」。因为「在待决策里搜索」会让一个新写的技能永远查不到，看起来就像没被扫描。点任意视图 / 筛选，或按 `Esc`，就会退出搜索并恢复原来的筛选。
 
@@ -527,6 +561,7 @@ npx skilltidy check --fail-on drift --drift-commits 25
 | `/api/skill` | GET / POST | 读 / 写技能目录里的某个文件 |
 | `/api/meta` | POST | 打补丁到 meta（标签、备注、确认、归档、收藏） |
 | `/api/toggle` | POST | 停用 / 启用 |
+| `/api/bulk` | POST | 对一组 id 批量执行停用 / 启用 / 归档 / 取消归档 / 打标签 / 确认，单个失败不影响其余 |
 | `/api/open` | POST | 在文件管理器里打开 |
 | `/api/roots` | POST | 保存 roots 勾选与两个阈值 |
 | `/api/export` `/api/import` | GET / POST | 笔记导出 / 合并导入 |
@@ -541,9 +576,9 @@ npx skilltidy check --fail-on drift --drift-commits 25
 
 | 缺口 | 影响 | 原计划 |
 |---|---|---|
-| **没有「保留正本、其余归档」的一键操作** | 9 个重复副本要手动点 9 次 | 这是最初的核心痛点，还没实现 |
+| **「保留正本、其余归档」只做了一半** | 现在能按安装包整组归档，但重复组里「留哪一份」还得自己判断后手动点 | 最初的核心痛点；缺的是组内「保留这一份」 |
 | **worktree 副本仍各占一行** | 它们不算重复了，但仍进「待确认」，账本要分别确认一次 | 可归并到主工作区那一份 |
-| **没有多选 / 批量操作** | 只能一次处理一个技能 | — |
+| **批量操作只能按安装包** | 不能跨包框选、也没有行级多选框；不在任何包里的技能只能一个个点 | 行级多选 + shift 连选 |
 | **看板不监听文件变化** | 在编辑器里改了技能，看板还是旧的，要手动重扫或等 5 分钟 | 文件监听可做 |
 | **`driftCommits` 在界面里改不了** | 只能改配置文件，或 `check --drift-commits` | 设置面板只有两个时间阈值 |
 | **编辑是纯 textarea** | 没有diff、没有语法高亮、没有保存前校验 frontmatter | — |
@@ -556,7 +591,7 @@ npx skilltidy check --fail-on drift --drift-commits 25
 - GitHub About 描述与 topics 仍为空（只能在网页上填，机器上没有 `gh` 时改不了）
 - tag 补齐了 `v0.1.0` / `v0.2.0` / `v0.3.0` / `v0.4.0`。前两个是事后补的，指向「最后一次带着该版本号的提交」，所以 tag 的日期是补挂那天，不是发布那天——`CHANGELOG.md` 开头写了这一点，免得以后误读
 - `CHANGELOG.md` 从 `0.1.0` 写起，而不是从当前版本开始：0.1.0 到 0.3.0 之间隔了什么，原先只有提交记录记得
-- 测试覆盖 `frontmatter / rules / config / engine / origin / detect / git / toggle / sort / scan / worktree` 共 127 个用例；`server` 与 DOM 渲染仍没有自动化测试
+- 测试覆盖 `frontmatter / rules / config / engine / origin / detect / git / toggle / sort / scan / worktree / pack` 共 150 个用例；`server` 与 DOM 渲染仍没有自动化测试
 
 ### 已知的取舍
 
@@ -573,6 +608,7 @@ npx skilltidy check --fail-on drift --drift-commits 25
 |---|---|
 | 判定规则、阈值、状态优先级、统计口径 | `lib/rules.js` |
 | 扫描流程、项目归类、重复统计 | `lib/engine.js` |
+| 安装包归组（清单 / remote / 路径三级依据） | `lib/engine.js` 的 `assignPacks` / `readLocks` |
 | drift 的计算与 git 定位 | `lib/git.js` |
 | 停用 / 启用的改名实现 | `lib/toggle.js` |
 | 配置、状态目录、版本迁移 | `lib/config.js` |
