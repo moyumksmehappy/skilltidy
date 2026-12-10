@@ -19,6 +19,18 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const gitLib = require('../lib/git');
+
+// git answers with real paths; os.tmpdir() on macOS is a symlinked /var.
+// Resolve the temporary directory once so a comparison here is about naming a
+// repository and not about the filesystem's spelling of it.
+const tmpdir = (prefix) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+
+/** Do two spellings name the same directory? git and the OS disagree on form. */
+const samePath = (a, b) => {
+  const norm = (p) => path.resolve(String(p || '')).replace(/\\/g, '/').replace(/\/+$/, '');
+  const fold = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+  return fold(norm(a)) === fold(norm(b));
+};
 const { scan } = require('../lib/engine');
 
 function git(cwd, args) {
@@ -47,7 +59,7 @@ function mkSkill(dir, name) {
 }
 
 test('drift counts the commits that landed after the skill was touched', { skip: NO_GIT }, async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'st-drift-'));
+  const base = tmpdir('st-drift-');
   const repo = path.join(base, 'billing-api');
   const skillDir = path.join(repo, '.claude', 'skills', 'deploy');
   try {
@@ -86,7 +98,7 @@ test('drift counts the commits that landed after the skill was touched', { skip:
 });
 
 test('a vendor pack and a disabled skill are not given a drift number', { skip: NO_GIT }, async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'st-drift2-'));
+  const base = tmpdir('st-drift2-');
   const repo = path.join(base, 'everything-claude-code');
   try {
     fs.mkdirSync(repo, { recursive: true });
@@ -128,7 +140,7 @@ test('a vendor pack and a disabled skill are not given a drift number', { skip: 
 });
 
 test('drift is skipped when the config asks for it', { skip: NO_GIT }, async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'st-drift3-'));
+  const base = tmpdir('st-drift3-');
   const repo = path.join(base, 'quiet');
   try {
     fs.mkdirSync(repo, { recursive: true });
@@ -170,7 +182,7 @@ test('a machine with no usable git reports no drift instead of failing the scan'
 });
 
 test('remotes tells a repo with no remote from a folder that is not a repo', { skip: NO_GIT }, async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'st-remotes-'));
+  const base = tmpdir('st-remotes-');
   try {
     const withRemote = path.join(base, 'published');
     const localOnly = path.join(base, 'local-only');
@@ -194,7 +206,7 @@ test('remotes tells a repo with no remote from a folder that is not a repo', { s
 });
 
 test('commonDirs on a worktree names the repository it was cut from', { skip: NO_GIT }, async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'st-common-'));
+  const base = tmpdir('st-common-');
   const repo = path.join(base, 'api');
   const wt = path.join(base, 'wt');
   try {
@@ -209,13 +221,15 @@ test('commonDirs on a worktree names the repository it was cut from', { skip: NO
     const main = map.get(repo);
     const branch = map.get(wt);
     assert.ok(main && branch);
-    assert.strictEqual(branch.top, wt.replace(/\\/g, '/'), 'the checkout is the worktree');
-    assert.strictEqual(branch.root, repo.replace(/\\/g, '/'), 'the repository is the one it came from');
+    // git answers with forward slashes and, on a case-insensitive filesystem,
+    // maybe a different case: compare what the two spellings mean, not the bytes.
+    assert.ok(samePath(branch.top, wt), `the checkout is the worktree, got ${branch.top}`);
+    assert.ok(samePath(branch.root, repo), `the repository is the one it came from, got ${branch.root}`);
     assert.strictEqual(branch.branch, 'feature');
-    assert.strictEqual(main.root, main.top, 'the main checkout is its own repository');
+    assert.ok(samePath(main.root, main.top), 'the main checkout is its own repository');
 
     // The thin wrapper callers kept from before `commonInfo` existed.
-    assert.strictEqual(await gitLib.commonDir(wt), repo.replace(/\\/g, '/'));
+    assert.ok(samePath(await gitLib.commonDir(wt), repo));
 
     const plain = path.join(base, 'not-a-repo');
     fs.mkdirSync(plain, { recursive: true });

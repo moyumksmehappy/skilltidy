@@ -29,14 +29,16 @@ jobs:
         shell: bash
         # A failing test is reported as an annotation, not only as a wall of log
         # text: without this, "unit tests" says exit code 1 and you have to open
-        # the raw log on the right platform to learn which test it was.
+        # the raw log on the right platform to learn which test it was - which,
+        # for a failure that only happens on someone else's OS, is not possible.
         run: |
           set +e
           node --test --test-reporter=tap > "$RUNNER_TEMP/unit.tap" 2>&1
           code=$?
           cat "$RUNNER_TEMP/unit.tap"
           if [ "$code" -ne 0 ]; then
-            grep -E '^not ok ' "$RUNNER_TEMP/unit.tap" | sed -E 's/^not ok [0-9]+ - /::error::/' || true
+            grep -E '^not ok ' "$RUNNER_TEMP/unit.tap" | sed -E 's/^not ok [0-9]+ - /::error::/' | head -5
+            awk '/^  error:/{n=4; next} n>0 && /^    /{print "::error::" $0; n--; next}' "$RUNNER_TEMP/unit.tap" | head -4
           fi
           exit "$code"
       - name: cli is executable

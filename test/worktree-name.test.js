@@ -18,6 +18,17 @@ const { execFileSync } = require('node:child_process');
 
 const { scan } = require('../lib/engine');
 
+/**
+ * `mkdtemp` hands back the path the OS was asked for, `git rev-parse` hands
+ * back the real one: on macOS `os.tmpdir()` is under `/var`, which is a symlink
+ * to `/private/var`, so two names for one folder. Resolve once, up front, and
+ * the comparisons below are about the behaviour and not about the filesystem's
+ * spelling.
+ */
+function tmpdir(prefix) {
+  return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+}
+
 function git(cwd, args) {
   return execFileSync('git', [
     '-c', 'user.email=test@example.com',
@@ -37,7 +48,7 @@ function gitAvailable() {
 }
 
 test('a worktree outside the repo is named after the repo it came from', { skip: !gitAvailable() && 'git not available' }, () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'st-wt-'));
+  const base = tmpdir('st-wt-');
   const repo = path.join(base, 'billing-api');
   const wt = path.join(base, 'wt-feature');
 
@@ -81,7 +92,7 @@ test('a worktree under .worktrees/ is still recognised as one', { skip: !gitAvai
   // The path heuristic collapses `.worktrees/<branch>` into the repository, so
   // the project-level probe sees the main checkout and cannot tell. Only asking
   // git from the skill's own folder recovers it.
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'st-wt2-'));
+  const base = tmpdir('st-wt2-');
   const repo = path.join(base, 'orders-api');
   const wt = path.join(repo, '.worktrees', 'feat-orders');
 
