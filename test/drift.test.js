@@ -223,8 +223,8 @@ test('commonDirs on a worktree names the repository it was cut from', { skip: NO
     assert.ok(main && branch);
     // git answers with forward slashes and, on a case-insensitive filesystem,
     // maybe a different case: compare what the two spellings mean, not the bytes.
-    assert.ok(samePath(branch.top, wt), `the checkout is the worktree, got ${branch.top}`);
-    assert.ok(samePath(branch.root, repo), `the repository is the one it came from, got ${branch.root}`);
+    assert.ok(samePath(branch.top, wt), `the checkout is the worktree, got top=${JSON.stringify(branch.top)} want=${JSON.stringify(wt)}`);
+    assert.ok(samePath(branch.root, repo), `the repository is the one it came from, got root=${JSON.stringify(branch.root)} want=${JSON.stringify(repo)}`);
     assert.strictEqual(branch.branch, 'feature');
     assert.ok(samePath(main.root, main.top), 'the main checkout is its own repository');
 

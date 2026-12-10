@@ -72,17 +72,21 @@ test('a worktree outside the repo is named after the repo it came from', { skip:
 
   return scan(cfg, { git: false }).then((res) => {
     const s = res.skills.find((x) => x.name === 'deploy');
+    const seen = () => `project=${JSON.stringify(s.project)} folder=${JSON.stringify(s.folder)} `
+      + `worktree=${s.worktree} name=${JSON.stringify(s.worktreeName)} `
+      + `folder2=${JSON.stringify(s.worktreeFolder)} repoMain=${JSON.stringify(s.repoMain)} `
+      + `repoTop=${JSON.stringify(s.repoTop)} dir=${JSON.stringify(s.dir)}`;
     assert.ok(s, 'the skill in the worktree should have been scanned');
     assert.strictEqual(s.project, 'billing-api',
-      'the project is the repository, not the branch folder');
+      `the project is the repository, not the branch folder: ${seen()}`);
     assert.strictEqual(s.folder, '.agents/skills',
-      'the folder is relative to the checkout the skill actually lives in');
+      `the folder is relative to the checkout the skill actually lives in: ${seen()}`);
     assert.strictEqual(s.worktree, true,
-      'a second toplevel means a checkout of a branch, even without a worktrees/ segment');
+      `a second toplevel means a checkout of a branch, even without a worktrees/ segment: ${seen()}`);
     assert.strictEqual(s.worktreeName, 'feature',
-      'the branch is the readable label, not the arbitrary folder name');
-    assert.strictEqual(s.worktreeFolder, 'wt-feature');
-    assert.ok(/billing-api$/.test(s.repoMain), 'repoMain points at the repository: ' + s.repoMain);
+      `the branch is the readable label, not the arbitrary folder name: ${seen()}`);
+    assert.strictEqual(s.worktreeFolder, 'wt-feature', seen());
+    assert.ok(/billing-api$/.test(s.repoMain), 'repoMain points at the repository: ' + seen());
 
     fs.rmSync(base, { recursive: true, force: true });
   });
@@ -115,13 +119,17 @@ test('a worktree under .worktrees/ is still recognised as one', { skip: !gitAvai
 
   return scan(cfg, { git: false }).then((res) => {
     const s = res.skills.find((x) => x.name === 'ship');
+    const seen = () => `project=${JSON.stringify(s.project)} folder=${JSON.stringify(s.folder)} `
+      + `worktree=${s.worktree} name=${JSON.stringify(s.worktreeName)} `
+      + `folder2=${JSON.stringify(s.worktreeFolder)} repoMain=${JSON.stringify(s.repoMain)} `
+      + `repoTop=${JSON.stringify(s.repoTop)} dir=${JSON.stringify(s.dir)}`;
     assert.ok(s, 'the skill in the worktree should have been scanned');
-    assert.strictEqual(s.worktree, true);
-    assert.strictEqual(s.worktreeName, 'feat/orders');
-    assert.strictEqual(s.worktreeFolder, 'feat-orders');
+    assert.strictEqual(s.worktree, true, seen());
+    assert.strictEqual(s.worktreeName, 'feat/orders', seen());
+    assert.strictEqual(s.worktreeFolder, 'feat-orders', seen());
     assert.strictEqual(s.folder, '.claude/skills',
-      'the folder is relative to the checkout, not the repository');
-    assert.strictEqual(s.project, 'orders-api');
+      `the folder is relative to the checkout, not the repository: ${seen()}`);
+    assert.strictEqual(s.project, 'orders-api', seen());
 
     fs.rmSync(base, { recursive: true, force: true });
   });

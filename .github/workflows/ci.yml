@@ -37,8 +37,7 @@ jobs:
           code=$?
           cat "$RUNNER_TEMP/unit.tap"
           if [ "$code" -ne 0 ]; then
-            grep -E '^not ok ' "$RUNNER_TEMP/unit.tap" | sed -E 's/^not ok [0-9]+ - /::error::/' | head -5
-            awk '/^  error:/{n=4; next} n>0 && /^    /{print "::error::" $0; n--; next}' "$RUNNER_TEMP/unit.tap" | head -4
+            node tools/ci-tap-failures.js < "$RUNNER_TEMP/unit.tap" | head -5
           fi
           exit "$code"
       - name: cli is executable
