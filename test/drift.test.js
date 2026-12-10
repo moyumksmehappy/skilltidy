@@ -23,7 +23,7 @@ const gitLib = require('../lib/git');
 // git answers with real paths; os.tmpdir() on macOS is a symlinked /var.
 // Resolve the temporary directory once so a comparison here is about naming a
 // repository and not about the filesystem's spelling of it.
-const tmpdir = (prefix) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+const tmpdir = (prefix) => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 
 /** Do two spellings name the same directory? git and the OS disagree on form. */
 const samePath = (a, b) => {

@@ -46,7 +46,7 @@ function withHome(fn) {
   // os.tmpdir() on macOS is under a symlinked /var, and process.cwd()
   // answers with the resolved path - resolve once so a path comparison here
   // tests the migration and not the filesystem's spelling.
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'skilltidy-home-')));
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'skilltidy-home-')));
   const saved = {
     home: process.env.SKILLTIDY_HOME,
     userprofile: process.env.USERPROFILE,
@@ -235,7 +235,7 @@ function inCwd(dir, fn) {
 }
 
 test('findLegacy looks where the old build kept its files, and says no when nothing is there', () => {
-  const empty = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'skilltidy-empty-')));
+  const empty = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'skilltidy-empty-')));
   try {
     assert.strictEqual(inCwd(empty, () => config.findLegacy()), null);
   } finally {
@@ -248,7 +248,7 @@ test('a config left next to the old script is migrated on the first run', () => 
   // left a config in the working directory. Starting with defaults here would
   // look like the user's roots were deleted.
   withHome((home) => {
-    const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'skilltidy-oldbuild-')));
+    const cwd = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'skilltidy-oldbuild-')));
     try {
       fs.writeFileSync(path.join(cwd, 'config.json'), JSON.stringify({ port: 8123, roots: [{ id: 'old', path: '/old' }] }));
       fs.mkdirSync(path.join(cwd, 'data'));

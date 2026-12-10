@@ -149,6 +149,23 @@ test('folder matching ignores case but keeps the original spelling', () => {
   assert.strictEqual(folderOf('c:/users/me/repo/docs/zh-TW/skills/x', 'C:/Users/Me/Repo'), 'docs/zh-TW/skills');
 });
 
+test('two spellings of one directory still give a folder', () => {
+  // A Windows runner reports its temp dir as `RUNNER~1` while git answers with
+  // `runneradmin`; on macOS the split is `/var` and `/private/var`. A prefix
+  // test sees no relation between those and the folder column came out empty.
+  assert.strictEqual(
+    folderOf('C:/Users/RUNNER~1/AppData/Local/Temp/x/wt/.agents/skills/deploy',
+      'C:/Users/runneradmin/AppData/Local/Temp/x/wt'),
+    '.agents/skills'
+  );
+  assert.strictEqual(
+    folderOf('/private/var/folders/x/repo/.claude/skills/x', '/var/folders/x/repo'),
+    '.claude/skills'
+  );
+  // Still empty when the base really is somewhere else: no invented folder.
+  assert.strictEqual(folderOf('/home/me/repo/.claude/skills/x', '/srv/other/project'), '');
+});
+
 test('a global root is named by its tool dir, not by the user folder', () => {
   assert.strictEqual(rootShort('C:/Users/me/.claude'), '.claude');
   assert.strictEqual(rootShort('C:/Users/me/.workbuddy/skills'), '.workbuddy/skills');

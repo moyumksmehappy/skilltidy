@@ -26,7 +26,7 @@ const { scan } = require('../lib/engine');
  * spelling.
  */
 function tmpdir(prefix) {
-  return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  return fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 }
 
 function git(cwd, args) {
