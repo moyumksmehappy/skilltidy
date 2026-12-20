@@ -179,7 +179,7 @@ test('a repository named after its role keeps the folder above it', () => {
 });
 
 test('a distinctive repository name is used as is', () => {
-  assert.strictEqual(projectNameOf('/home/me/pros/ai-customer-service-backend'), 'ai-customer-service-backend');
+  assert.strictEqual(projectNameOf('/home/me/pros/sample-service'), 'sample-service');
   assert.strictEqual(projectNameOf('C:/Users/me/WorkBuddy'), 'WorkBuddy');
 });
 

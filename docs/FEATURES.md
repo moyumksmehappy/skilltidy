@@ -211,8 +211,8 @@ drift 100 > dup 80 > due 40 > stale 20 > never 10 > aging 4
 |---|---|---|
 | 1 | 路径含 `.system/` | 上游 · 工具自带 |
 | 2 | 路径命中第三方 / 插件目录 | 上游 · 开源 |
-| 3 | 仓库 remote 含 `selfOwners`（默认 `moyumksmehappy`） | 我的 · 自己的仓库 |
-| 4 | 仓库 remote 含 `teamHosts`（默认 `hamedata.cn`、`192.168.0.230`） | 我的 · 公司仓库 |
+| 3 | 仓库 remote 含 `selfOwners`（需本地配置） | 我的 · 自己的仓库 |
+| 4 | 仓库 remote 含 `teamHosts`（需本地配置） | 我的 · 公司仓库 |
 | 5 | 其他任何 remote | 上游 · 开源 |
 | 6 | 在 git 里但没有 remote | 我的 · 本地仓库（中置信） |
 | 7 | 不在 git 里 | 我的 · 本地目录（低置信） |
@@ -223,13 +223,13 @@ drift 100 > dup 80 > due 40 > stale 20 > never 10 > aging 4
 
 来源会影响规则：判为上游的技能**不计 drift、不计重复**——别人的仓库领先多少、里面有几份同名技能，都不该占用你的待办。
 
-身份白名单在 `config.json` 里，换账号或换公司时改这里：
+身份白名单默认留空。要识别自己的远程仓库，只在本地 `~/.skilltidy/config.json`（或 `SKILLTIDY_HOME` 下）填写所需的账号和主机，不要把该配置提交到仓库。下面是虚构示例：
 
 ```json
 {
   "origin": {
-    "selfOwners": ["moyumksmehappy"],
-    "teamHosts": ["hamedata.cn", "192.168.0.230"]
+    "selfOwners": ["sample-owner"],
+    "teamHosts": ["git.example.org"]
   }
 }
 ```

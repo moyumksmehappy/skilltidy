@@ -150,10 +150,22 @@ test('junk where a list or a number belongs falls back to the default', () => {
   assert.strictEqual(cfg.staleDays, 90);
 });
 
-test('an origin block with empty lists falls back instead of turning every repo upstream', () => {
-  const cfg = config.normalize({ origin: { selfOwners: [], teamHosts: 'nope' } });
-  assert.ok(cfg.origin.selfOwners.length > 0);
-  assert.ok(cfg.origin.teamHosts.length > 0);
+test('new config and invalid origin lists are neutral', () => {
+  const empty = { selfOwners: [], teamHosts: [] };
+  assert.deepStrictEqual(config.defaults().origin, empty);
+  assert.deepStrictEqual(config.normalize({ origin: null }).origin, empty);
+  assert.deepStrictEqual(config.normalize({ origin: { selfOwners: [], teamHosts: 'nope' } }).origin, empty);
+});
+
+test('local origin choices round-trip without replacing empty lists', () => {
+  withHome(() => {
+    const origin = { selfOwners: [], teamHosts: ['corp.example'] };
+    config.save({ origin });
+    assert.deepStrictEqual(config.load().origin, origin);
+    const explicit = { selfOwners: ['sample-owner'], teamHosts: [] };
+    config.save({ origin: explicit });
+    assert.deepStrictEqual(config.load().origin, explicit);
+  });
 });
 
 test('a legacy install next to the old script is migrated, meta and cache included', () => {

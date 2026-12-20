@@ -31,7 +31,7 @@ CI (`.github/workflows/ci.yml`) runs three things, and all three must be green:
 ## The floor is a ratchet
 
 At the time of writing: 72.8% lines, 83.8% branches, 77.3% functions, against
-thresholds of 70 / 82 / 75. Those numbers are a floor to raise, never a target to
+thresholds of 71 / 83 / 76. Those numbers are a floor to raise, never a target to
 rest on. When you add tests, raise them in the same commit.
 
 Never lower a threshold to get a change through. A floor that blocks you is
